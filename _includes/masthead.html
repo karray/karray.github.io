@@ -4,6 +4,13 @@ stylesheet and dark for dark artwork.
 {%- endcomment -%}
 {%- assign kind = include.kind | default: "page" -%}
 {%- assign dark = include.dark | default: false -%}
+{%- capture text_stepper -%}
+<div class="tx-stepper">
+        <button class="tx-smaller" type="button" aria-label="Smaller text"><span class="tx-a-small" aria-hidden="true">A</span>−</button>
+        <output class="tx-value" aria-live="polite">100%</output>
+        <button class="tx-larger" type="button" aria-label="Larger text"><span class="tx-a-large" aria-hidden="true">A</span>+</button>
+      </div>
+{%- endcapture -%}
 <div class="hd-bar {{ kind }}{% if dark %} on-art{% endif %}">
   <div class="col">
     <a class="brand" href="{{ '/' | relative_url }}">{{ site.title | escape }}</a>
@@ -11,7 +18,7 @@ stylesheet and dark for dark artwork.
     <nav class="navpill">
       <a class="demos" href="{{ '/demos/' | relative_url }}">Demos</a>
       <a class="about" href="{{ '/about/' | relative_url }}">About</a>
-      <button class="text-toggle" type="button" aria-label="Text size: 100%"><span class="tx-glyph" aria-hidden="true">Aa</span></button>
+      <button class="text-toggle" type="button" popovertarget="text-panel" aria-label="Text size"><span class="tx-glyph" aria-hidden="true">Aa</span></button>
       <button class="theme-toggle" type="button" aria-label="Theme">
         <span class="tt-auto">{% include icon.html id="auto" size=18 %}</span><span class="tt-light">{% include icon.html id="sun" size=18 %}</span><span class="tt-dark">{% include icon.html id="moon" size=18 %}</span>
       </button>
@@ -23,10 +30,15 @@ stylesheet and dark for dark artwork.
       {%- for l in site.data.links %}
       <a href="{{ l.url }}">{% include icon.html id=l.id size=16 %}{{ l.label }}</a>
       {%- endfor %}
-      <button class="text-toggle" type="button" aria-label="Text size: 100%"><span class="tx-glyph" aria-hidden="true">Aa</span><span>Text size: <span class="tx-value">100%</span></span></button>
+      <div class="tx-row"><span class="tx-glyph" aria-hidden="true">Aa</span><span class="tx-label">Text size</span>{{ text_stepper }}</div>
       <button class="theme-toggle" type="button" aria-label="Theme">
         <span class="tt-auto">{% include icon.html id="auto" size=16 %}Theme: auto</span><span class="tt-light">{% include icon.html id="sun" size=16 %}Theme: light</span><span class="tt-dark">{% include icon.html id="moon" size=16 %}Theme: dark</span>
       </button>
+    </div>
+    <div class="text-panel" id="text-panel" popover>
+      <p class="tx-title">Text size</p>
+      {{ text_stepper }}
+      <button class="tx-reset" type="button">Reset</button>
     </div>
   </div>
 </div>
