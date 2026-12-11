@@ -1,17 +1,3 @@
-{%- comment -%}
-The classifier of the MIL post drawn as a row (image, encoder, features, GAP, pooled vector, linear head, output), with a
-switch that bypasses GAP: the head then scores every cell and the single answer splits into a dense readout. This
-include writes the whole diagram; assets/js/gap-mil.js colours the feature maps and the outputs from the readout data
-and animates the switch (styles: assets/css/gap-mil.css). Loads its own assets once per page.
-Parameters:
-  id      unique id on the page
-  model   "key:Label" (data in assets/data/gap-mil/<key>/; the label is printed in the encoder)
-  item    the image; needs <item>.json and <item>_channels.json (six feature maps of 7 x 7)
-  wide    true: a .wide figure; otherwise the text width
-  kicker, caption
-Elements with data-flip move when the switch flips: "scale" ones scale with their height, "stretch" ones (arrows) only
-in width, "move" ones (shape labels) not at all. data-skip marks what disappears when GAP is bypassed.
-{%- endcomment -%}
 {%- assign uid = include.id | default: 'gm-pipeline' -%}
 {%- assign model = include.model | split: ':' -%}
 {%- assign src = '/assets/img/posts/gap-mil/' | append: include.item | append: '.jpg' | relative_url -%}

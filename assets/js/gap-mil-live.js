@@ -1,11 +1,3 @@
-/* Live training figures of the MIL post: one label per picture, trained in the browser (no precomputed data).
-   Toy SynMIL: pictures of 5 x 5 cells holding 3 to 5 different shapes out of ten; each picture is labelled with ONE of its
-   shapes, picked at random. The model is the post's classifier in miniature: an encoder applied to every cell
-   (12 x 12 pixels -> 32 features, ReLU), GAP over the 25 cells, a linear head to 10 scores (11 with background),
-   cross-entropy on the one label, Adam. The data are drawn and the model trained in the page.
-   The include (_includes/posts/gap-mil-live.html) writes every element of the figure; this script trains the model,
-   draws the pictures and the chart and fills the scores. It finds elements by their data-part attribute.
-   data-live-mil="background" on the figure adds the background class and the buttons for how pictures are labelled. */
 (() => {
   'use strict';
 
@@ -15,7 +7,6 @@
   const EPOCHS = 20, BATCH = 16, NTRAIN = 3200, NTEST = 400, LR = 0.004, NOISE = 0.3;
   const RIGHT = '#14857a', WRONG = '#d1495b';
 
-  // mulberry32: a small seeded random generator, so every reader trains on the same pictures
   function seededRandom(seed) {
     return () => {
       seed = (seed + 0x6d2b79f5) | 0;
@@ -44,7 +35,6 @@
     return e.map((x) => x / sum);
   }
 
-  // The outline of shape cls in a unit box around the origin, as the canvas's current path.
   function traceShape(ctx, cls) {
     ctx.beginPath();
     const poly = (pts) => pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -62,7 +52,6 @@
     ctx.closePath();
   }
 
-  // The outline of a shape instance (class, rotation, size, offset) centred at (cx, cy), unit pixels per box half-width.
   function traceInstance(ctx, inst, cx, cy, unit) {
     ctx.save();
     ctx.translate(cx + inst.dx * unit, cy + inst.dy * unit);
@@ -72,7 +61,6 @@
     ctx.restore();
   }
 
-  // A cell's pixels: the instance drawn into a P x P canvas, as coverage values in [0, 1].
   const cellCanvas = document.createElement('canvas');
   cellCanvas.width = cellCanvas.height = P;
   const cellContext = cellCanvas.getContext('2d', { willReadFrequently: true });
@@ -86,8 +74,6 @@
     return x;
   }
 
-  // A picture ("bag"): 3 to 5 shapes in random cells and its one label. mode empty: one picture in ten is empty and
-  // labelled background; label: background is one more thing in every picture and sometimes the label.
   function makeBag(rnd, mode = 'plain') {
     const empty = mode === 'empty' && rnd() < 0.1;
     const n = empty ? 0 : 3 + Math.floor(rnd() * 3);
@@ -108,8 +94,6 @@
     });
   }
 
-  // The classifier: encoder (D -> H, ReLU) on every cell, mean over cells, linear head (H -> classes), trained by Adam.
-  // readout(bag) gives the cell scores Z and the image score z; step(bags) trains on one batch and returns its loss.
   function makeModel(rnd, classes) {
     const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
     const W1 = Float32Array.from({ length: H * D }, () => gauss() * Math.sqrt(2 / D)), b1 = new Float32Array(H);
@@ -176,7 +160,6 @@
     return { readout, step };
   }
 
-  // Shares of test pictures named right (img), of shape cells named right (cells), of empty cells saying background (bg).
   function evaluate(net, bags) {
     let img = 0, cells = 0, fg = 0, bg = 0, nbg = 0;
     for (const bag of bags) {
@@ -187,7 +170,6 @@
     return { img: img / bags.length, cells: cells / fg, bg: bg / nbg };
   }
 
-  // Sizes a square canvas to its CSS width at the screen's pixel ratio and clears it; returns the context and the width.
   function prepareCanvas(canvas) {
     const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth;
     if (canvas.width !== Math.round(W * dpr)) canvas.width = canvas.height = Math.round(W * dpr);
@@ -218,9 +200,6 @@
     const cellList = root.querySelector('[data-part=cell-list]');
     const rowTemplate = root.querySelector('[data-part=score-row]');
 
-    // mode: how pictures are labelled (plain without a background class); steps: training steps done; train, test:
-    // the pictures; net: the model; history: test results four times per epoch; ceiling: the best image accuracy one
-    // label allows; batch: the training batch the gallery shows; shown: the test picture shown; hover: its hovered cell.
     const perEpoch = NTRAIN / BATCH, total = EPOCHS * perEpoch;
     const state = { mode: withBackground ? 'empty' : 'plain', steps: 0, running: false, train: [], test: [], net: null, history: [], ceiling: 0, batch: [], shown: 0, hover: null };
     let rnd, raf = 0;
@@ -238,7 +217,6 @@
       render();
     }
 
-    // trains for about 12 ms per frame, testing four times per epoch
     function tick() {
       if (!state.running) return;
       const t0 = performance.now();
@@ -279,7 +257,6 @@
       modeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === state.mode)));
       modeHelps.forEach((p) => { p.hidden = p.dataset.modeHelp !== state.mode; });
 
-      // the gallery: pictures of the latest training batch with their one label
       thumbs.forEach((canvas, j) => {
         const bag = state.batch[j % state.batch.length];
         tags[j].textContent = NAMES[bag.label];
@@ -295,7 +272,6 @@
         });
       });
 
-      // the results, smoothed over the last few tests
       const smooth = [];
       for (const p of state.history) {
         const q = smooth.at(-1);
@@ -306,7 +282,6 @@
       secondRight.textContent = `${Math.round(100 * last[second])}%`;
       if (ceilingText) ceilingText.textContent = `${Math.round(100 * state.ceiling)}%`;
 
-      // the chart: shape cells named right (filled line) and images or empty cells right, over the epochs
       const r = chartBox.getBoundingClientRect(), W = Math.max(200, Math.round(r.width)), Ht = Math.max(120, Math.round(r.height));
       const L = 34, R = 10, top = 10, bottom = 24;
       const x = (e) => (L + (W - L - R) * e / EPOCHS).toFixed(1), y = (v) => (top + (Ht - top - bottom) * (1 - v)).toFixed(1);
@@ -326,9 +301,6 @@
         <circle class="lm-dot lm-l-cells" cx="${x(last.e)}" cy="${y(last.cells)}" r="3"/>`;
     }
 
-    // The test picture as a readout: every cell names the class its own scores rank first. A shape cell is teal when
-    // that is its shape and red when not, stronger when surer; an empty cell is grey, or, with a background class,
-    // teal when it says background.
     function renderPrediction() {
       const bag = state.test[state.shown], ro = state.net.readout(bag), hover = state.hover;
       const [ctx, W] = prepareCanvas(test), c = W / G, gap = Math.max(2, W / 160), style = getComputedStyle(test);
@@ -384,7 +356,6 @@
       }
     }
 
-    // Fills a score list with the six highest scores; the bars of right classes are teal, the rest grey and dimmed.
     function fillList(list, scores, right) {
       const top6 = Array.from(scores, (v, k) => [k, v]).sort((a, b) => b[1] - a[1]).slice(0, 6);
       const max = Math.max(1e-9, ...top6.map(([, v]) => v));
@@ -448,7 +419,6 @@
     });
     new ResizeObserver(renderTraining).observe(chartBox);
     new ResizeObserver(renderPrediction).observe(test);
-    // the canvases take their colours from the theme
     new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     init();
   }

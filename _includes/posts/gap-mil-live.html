@@ -1,14 +1,3 @@
-{%- comment -%}
-Live training figure of the MIL post: a toy SynMIL that trains in the browser, one label per picture. This include
-writes the whole figure; assets/js/gap-mil-live.js trains the model and draws the pictures, the chart and the scores
-(styles: assets/css/gap-mil.css). Loads its own assets once per page.
-Parameters:
-  id       unique id on the page
-  mode     omitted: the classifier as in the post; background: adds a background class and a control for how pictures
-           are labelled (empty pictures labelled background by default)
-  kicker, caption
-The gallery shows 8 of the 16 pictures of a training batch (BATCH in the script).
-{%- endcomment -%}
 {%- unless page.styles contains '/assets/css/gap-mil.css' or gap_mil_live_assets or gap_mil_assets -%}
 <link rel="stylesheet" href="{{ '/assets/css/gap-mil.css' | relative_url }}">
 {%- endunless -%}

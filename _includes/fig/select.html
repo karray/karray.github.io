@@ -1,8 +1,3 @@
-{%- comment -%}
-A labelled menu for an interactive figure (styles: .fig-select in _sass/figures.scss).
-Parameters: label; options "value:Label;value:Label" (the first is selected); part, the data-part the figure's script
-looks the <select> up by.
-{%- endcomment -%}
 {%- assign _sel_options = include.options | split: ';' -%}
 <label class="fig-select"><span>{{ include.label }}</span>
   <select data-part="{{ include.part }}">

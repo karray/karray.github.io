@@ -107,19 +107,6 @@
   outline-offset: 3px;
 }
 
-// Controls and panels of interactive figures. Their markup comes from _includes/fig/ (select, range, switch,
-// segmented, score-row) or is written in the figure's include; a figure's script only fills them and reacts to them,
-// and finds them by data-part, never by class.
-//
-//   .fig-select       a labelled menu                     .fig-range   a labelled slider with its value
-//   .fig-switch       an on/off switch                    .fig-seg     a row of buttons, one pressed
-//   .fig-button       the main action of a figure         .fig-link    a secondary action, as a text link
-//   .fig-card         a box of readouts, titled by .fig-card-title
-//   .fig-scores       a list of .fig-score rows: name, value and a bar; .is-on picked, .is-dim muted name,
-//                     a .fig-score-fill.is-neg bar is a negative value
-//   .fig-note         a small centred note
-// A script shows and hides parts with the hidden attribute, which wins over any display a class sets. The site's
-// button theme (_sass/buttons.scss) recolours every button on hover, so a control's rule names its :hover state too.
 .fig [hidden] { display: none !important; }
 
 .fig-select {

@@ -1,14 +1,3 @@
-/* Dense-readout and pipeline figures of the MIL post. The includes (_includes/posts/gap-mil-readout.html and
-   gap-mil-pipeline.html) write every element of a figure; this script loads the precomputed readouts, colours the cells,
-   fills the score lists and reacts to the controls. It finds elements by their data-part attribute. No model runs in
-   the browser.
-
-   A readout file (assets/data/gap-mil/<model>/<item>.json, written by gap_mil_revision/scripts/blog_readouts.py) holds
-   the grid size, the class names and one or more steps: one per attack step or per network block. A step has the
-   class ids it keeps (ids), their scores in every cell (Z, one row per class), each cell's top five as [class, score]
-   pairs (top) and the image scores (logit; when left out, the mean of Z). Attack and block files also name the class
-   the edit aims at (target); attack files name the class the image starts as (start). Cell i sits in column
-   i % grid and row floor(i / grid). */
 (() => {
   'use strict';
 
@@ -17,7 +6,6 @@
   const SEISMIC = [[0, 0, 77], [0, 0, 255], [255, 255, 255], [255, 0, 0], [128, 0, 0]];
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // The colour of x in [-1, 1] on a diverging map: dark blue, blue, white, red, dark red.
   function seismic(x) {
     const t = (Math.max(-1, Math.min(1, x)) + 1) / 2 * (SEISMIC.length - 1);
     const i = Math.min(SEISMIC.length - 2, Math.floor(t)), f = t - i;
@@ -25,8 +13,6 @@
     return `rgb(${rgb.join(',')})`;
   }
 
-  // Fetches a readout file once. Every step gets three lookups: k (class id to its row in Z and logit), top1 (each
-  // cell's first class) and order (the class ids by image score, highest first).
   const files = new Map();
   function loadReadout(url) {
     if (!files.has(url)) {
@@ -46,8 +32,6 @@
     return files.get(url);
   }
 
-  // One colour per class across the given files: the target red, then the palette in order of how many cells a class
-  // wins, then grey.
   function classColours(ds) {
     const wins = new Map();
     for (const d of ds) for (const s of d.steps) for (const c of s.top1) wins.set(c, (wins.get(c) || 0) + 1);
@@ -60,9 +44,6 @@
     return colours;
   }
 
-  // Readout, pair and attack figures: one image (or a before and an after image) as a grid of cells, each showing the
-  // class it ranks first, with an image card and a cells card beside it. Picking a class in a list shows its score
-  // in every cell. Pair and attack files with several steps get a strip of small grids to move through them.
   function mountReadout(root) {
     const kind = root.dataset.gm;
     const app = root.querySelector('[data-part=app]');
@@ -83,17 +64,12 @@
     const rowTemplate = root.querySelector('[data-part=score-row]');
     const cellTemplate = root.querySelector('[data-part=cell]');
 
-    // data: the loaded files (two for a pair); colours: class colours shared by them; key: the class every image card
-    // lists; cells: the cell elements of each stage; minis: the small grids of the strip; t: the step shown; cls: the
-    // class whose scores the cells show (null: each cell's top class); hover: the hovered cell (-1: none); picked: the
-    // cells picked in a readout figure.
     const state = { item: null, data: [], colours: new Map(), key: null, cells: [], minis: [], t: 0, cls: null, hover: -1, picked: new Set() };
 
     function render() {
       const { data, t, cls } = state;
       const T = data[0].steps.length - 1;
       const look = state.hover >= 0 ? [state.hover] : [...state.picked];
-      // the scores of a picked class share one colour scale over all files and steps, so they compare
       let max = 1e-9;
       if (cls != null) {
         for (const d of data) for (const s of d.steps) if (s.k.has(cls)) for (const v of s.Z[s.k.get(cls)]) max = Math.max(max, Math.abs(v));
@@ -123,8 +99,6 @@
           fillList(imageLists[j], classes.map((c) => ({ c, v: s.logit[s.k.get(c)] })), d, s, 2);
         }
 
-        // the cells card: the classes of the hovered or picked cells, each at its best score, or else how many cells
-        // each class wins
         let title, rows;
         if (look.length) {
           const best = new Map();
@@ -151,8 +125,6 @@
       }
     }
 
-    // Fills a score list, one row per {c, v, n}: the class name, its score v with the given digits (or ×n, a number
-    // of cells) and a bar as long as |v| over the longest. A row picks its class; classes the step lacks are disabled.
     function fillList(list, rows, d, s, digits) {
       const max = Math.max(1e-9, ...rows.map((r) => Math.abs(r.v)));
       list.replaceChildren(...rows.map((r) => {
@@ -180,7 +152,6 @@
       render();
     }
 
-    // A readout keeps showing a picked class while the pointer moves over the cells; the other figures follow it.
     function hoverCell(i) {
       if (kind === 'readout' && state.cls != null) return;
       if (state.hover === i) return;
@@ -236,7 +207,6 @@
           return cells;
         });
 
-        // the strip: one small grid per step (two side by side for a pair), red where a cell votes the target
         state.minis = [];
         if (strip) {
           strip.hidden = T === 0;
@@ -279,13 +249,9 @@
       }
     }
 
-    // The gel: a frame around the current step's grid in the strip. It follows the step like a spring, and while the
-    // strip is dragged it reaches two grids wide towards the pointer. edge.L and edge.R are its sides, each with a
-    // position x and a speed v.
     const edge = { L: { x: 0, v: 0 }, R: { x: 0, v: 0 } };
     let frame = 0, placed = false, dragging = false, pointer = null;
 
-    // where the two sides should go, and which side the pointer holds (null when not dragging)
     function gelTargets() {
       const minis = state.minis, w = minis[0].offsetWidth;
       const l = minis[state.t].offsetLeft, r = l + w;
@@ -393,7 +359,6 @@
       root.style.setProperty('--gm-alpha', opacity.value / 100);
     });
     if (model) model.addEventListener('change', show);
-    // the image dock (figure-gallery.js) marks the chosen image with aria-selected
     if (tabs.length) {
       new MutationObserver(() => {
         const tab = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
@@ -406,8 +371,6 @@
     show();
   }
 
-  // The pipeline figure: colours the feature maps, the pooled vector and the output layers from the data, and animates
-  // the switch that bypasses GAP. Elements marked data-flip glide from their old place to their new one (FLIP).
   function mountPipeline(root) {
     const pipe = root.querySelector('[data-part=pipe]');
     const toggle = root.querySelector('[data-part=bypass]');
@@ -422,14 +385,12 @@
       }),
     ]).then(([d, channels]) => {
       const s = d.steps[0];
-      // the image's top class takes the first palette colour, swapping with the class that had it
       const front = s.order[0];
       const colours = classColours([d]);
       const old = colours.get(front);
       for (const [c, colour] of colours) if (colour === PALETTE[0]) colours.set(c, old);
       colours.set(front, PALETTE[0]);
 
-      // six feature maps and their means; --v is a value over its map's maximum, which the stylesheet turns into a colour
       const pooled = root.querySelectorAll('[data-part=pooled]');
       root.querySelectorAll('[data-part=slice]').forEach((slice, j) => {
         const map = channels.maps[j], max = Math.max(1e-9, ...map);
@@ -437,8 +398,6 @@
         pooled[j].style.setProperty('--v', map.reduce((a, b) => a + b, 0) / map.length / max);
       });
 
-      // the output: in front each cell's top class, growing out from the centre cell; behind it the score maps of the
-      // image's top four classes
       root.querySelectorAll('[data-part=layer]').forEach((layer, l) => {
         const cells = [...layer.querySelector('[data-part=layer-cells]').children];
         const tile = layer.querySelector('[data-part=layer-tile]');
@@ -469,7 +428,6 @@
       animations.forEach((a) => a.finish());
       const before = flips.map((el) => el.getBoundingClientRect());
       bypass = !bypass;
-      // what disappears keeps its width while it shrinks, so it does not squeeze its content
       flips.forEach((el, k) => { if (el.hasAttribute('data-skip')) el.style.width = bypass ? `${before[k].width}px` : ''; });
       toggle.setAttribute('aria-checked', String(bypass));
       pipe.classList.toggle('is-bypass', bypass);

@@ -1,7 +1,2 @@
-{%- comment -%}
-The <template> of one row of a score list (<ol class="fig-scores">): a name, a value and a bar (styles: .fig-score in
-_sass/figures.scss). The figure's script clones it for every row and fills the parts marked data-part (name, value, fill).
-Parameters: tag, button (default; the row can be picked) or div (read only).
-{%- endcomment -%}
 {%- assign _sr_tag = include.tag | default: 'button' -%}
 <template data-part="score-row"><li><{{ _sr_tag }}{% if _sr_tag == 'button' %} type="button"{% endif %} class="fig-score"><span class="fig-score-name" data-part="name"></span><span class="fig-score-value" data-part="value"></span><span class="fig-score-bar"><span class="fig-score-fill" data-part="fill"></span></span></{{ _sr_tag }}></li></template>

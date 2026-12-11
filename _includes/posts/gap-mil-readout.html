@@ -1,20 +1,3 @@
-{%- comment -%}
-Dense-readout figure of the MIL post. This include writes the whole figure; assets/js/gap-mil.js loads the readout
-data, draws the cells and fills the lists (styles: assets/css/gap-mil.css). Loads its own assets once per page.
-Parameters:
-  id       unique id on the page
-  variant  readout (one image; cells can be picked) | pair (before and after an edit) | attack (one readout per attack step)
-  items    "name:Label;name:Label" (data files in assets/data/gap-mil/<model>/); a pair item is "before|after:Label"
-  labels   for pairs, "Before|After"
-  image    for pairs, "off": no image card in the side panels (only the cells)
-  names    "off": the cells show colours only, no class names
-  models   the model menu, "key:Label;key:Label" (default: ResNet-50, ConvNeXt-B, Swin-B, MaxViT-B, ViT-M/16 GAP);
-           one model hides the menu
-  wide     true: a .wide figure; otherwise the text width
-  kicker, caption
-One item hides the image dock. Pair and attack figures show a strip of small grids, one per step, when the data has
-more than one step (attack steps, or blocks of the network).
-{%- endcomment -%}
 {%- assign uid = include.id | default: 'gm' -%}
 {%- assign variant = include.variant | default: 'readout' -%}
 {%- assign items = include.items | split: ';' -%}

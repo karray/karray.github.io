@@ -1,8 +1,3 @@
-{%- comment -%}
-An on/off switch (styles: .fig-switch in _sass/figures.scss). The figure's script flips aria-checked on click; the knob
-follows it in CSS.
-Parameters: label; part, the data-part of the button.
-{%- endcomment -%}
 <button type="button" class="fig-switch" role="switch" aria-checked="false" data-part="{{ include.part }}">
   <span class="fig-switch-knob"></span><span>{{ include.label }}</span>
 </button>

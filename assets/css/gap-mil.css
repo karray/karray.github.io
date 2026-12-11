@@ -1,8 +1,3 @@
-/* Figures of the MIL post: dense readouts and the pipeline (_includes/posts/gap-mil-readout.html, gap-mil-pipeline.html,
-   assets/js/gap-mil.js) and live training (_includes/posts/gap-mil-live.html, assets/js/gap-mil-live.js). Card,
-   caption, theme colours, sizes (the text width, or .wide) and the controls, cards and score lists (.fig-select,
-   .fig-range, .fig-card, .fig-scores, ...) come from _sass/figures.scss; the image dock from figure-gallery.css. This
-   file lays them out and styles what only these figures have. */
 .gm { --gm-alpha: .55; }
 .gm .is-loading { opacity: .6; transition: opacity .2s; }
 
@@ -110,8 +105,6 @@
 .gmp-stack { position: relative; width: 100%; height: 8.5rem; }
 .gmp-map { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; aspect-ratio: 1; padding: 1px; border-radius: 4px; background: var(--fig-surface); }
 .gmp-map i { display: block; border-radius: 1px; }
-/* gap-mil.js sets --v, a value over its map's maximum, on feature cells, pooled tiles and score maps, and --c, a class
-   colour, on the front layer's cells and tile */
 .gmp-map i, .gmp-ptile, .gmp-layer:not(.is-front) :is(.gmp-lc, .gmp-tile) { background: color-mix(in srgb, var(--gmp-seq) clamp(0%, calc(var(--v, 0) * 100%), 100%), var(--fig-cell)); }
 .gmp-layer.is-front :is(.gmp-lc, .gmp-tile) { background: color-mix(in srgb, var(--c, transparent) 60%, transparent); }
 .gmp-slice { position: absolute; width: 69%; left: 0; top: 50%; margin-top: -46.9%; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }

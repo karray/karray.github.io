@@ -1,9 +1,3 @@
-{%- comment -%}
-A labelled slider with its value next to it (styles: .fig-range in _sass/figures.scss). The figure's script updates the
-<output> when the slider moves.
-Parameters: label; value; min (default 0), max (default 100), step (default 5); unit printed after the value
-(default %); part, the data-part of the <input>.
-{%- endcomment -%}
 {%- assign _rg_unit = include.unit | default: '%' -%}
 <label class="fig-range"><span>{{ include.label }}</span>
   <input type="range" min="{{ include.min | default: 0 }}" max="{{ include.max | default: 100 }}" step="{{ include.step | default: 5 }}" value="{{ include.value }}" data-part="{{ include.part }}">

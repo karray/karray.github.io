@@ -1,9 +1,3 @@
-{%- comment -%}
-A row of buttons of which one is on (styles: .fig-seg in _sass/figures.scss). The figure's script moves aria-pressed
-and reads data-value.
-Parameters: label, read by screen readers; options "value:Label;value:Label"; selected, the value that starts on;
-part, the data-part of the group.
-{%- endcomment -%}
 {%- assign _seg_options = include.options | split: ';' -%}
 <div class="fig-seg" role="group" aria-label="{{ include.label }}" data-part="{{ include.part }}">
   {%- for _o in _seg_options -%}
