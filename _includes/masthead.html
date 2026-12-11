@@ -11,6 +11,7 @@ stylesheet and dark for dark artwork.
     <nav class="navpill">
       <a class="demos" href="{{ '/demos/' | relative_url }}">Demos</a>
       <a class="about" href="{{ '/about/' | relative_url }}">About</a>
+      <button class="text-toggle" type="button" aria-label="Text size: 100%"><span class="tx-glyph" aria-hidden="true">Aa</span></button>
       <button class="theme-toggle" type="button" aria-label="Theme">
         <span class="tt-auto">{% include icon.html id="auto" size=18 %}</span><span class="tt-light">{% include icon.html id="sun" size=18 %}</span><span class="tt-dark">{% include icon.html id="moon" size=18 %}</span>
       </button>
@@ -22,6 +23,7 @@ stylesheet and dark for dark artwork.
       {%- for l in site.data.links %}
       <a href="{{ l.url }}">{% include icon.html id=l.id size=16 %}{{ l.label }}</a>
       {%- endfor %}
+      <button class="text-toggle" type="button" aria-label="Text size: 100%"><span class="tx-glyph" aria-hidden="true">Aa</span><span>Text size: <span class="tx-value">100%</span></span></button>
       <button class="theme-toggle" type="button" aria-label="Theme">
         <span class="tt-auto">{% include icon.html id="auto" size=16 %}Theme: auto</span><span class="tt-light">{% include icon.html id="sun" size=16 %}Theme: light</span><span class="tt-dark">{% include icon.html id="moon" size=16 %}Theme: dark</span>
       </button>

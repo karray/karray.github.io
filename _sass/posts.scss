@@ -18,15 +18,15 @@
 }
 .cite-popup h4 {
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: .875rem;
 }
 .cite-popup .meta {
-  font-size: 12px;
+  font-size: .75rem;
   color: var(--muted);
   margin-bottom: 8px;
 }
 .cite-popup .abstract {
-  font-size: 13px;
+  font-size: .8125rem;
 }
 .cite-popup .loading {
   opacity: 0.7;
@@ -34,7 +34,7 @@
 }
 #reference-list {
   margin-top: 28px;
-  font-size: 14px;
+  font-size: .875rem;
 }
 #reference-list > .ref {
   margin: 6px 0;

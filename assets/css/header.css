@@ -1,5 +1,5 @@
 /* --nh: the name's size, --k: its scale once docked, --m: the space above and below the header's text */
-:root { --pad: 32px; --navw: 193px; --bar: 60px; --nh: 59px; --k: calc(19 / 59); --m: 40px; }
+:root { --pad: 32px; --navw: 233px; --bar: 60px; --nh: 59px; --k: calc(19 / 59); --m: 40px; }
 .col { width: min(var(--col), 100% - 2 * var(--pad)); margin: 0 auto; }
 
 .hd-bar { pointer-events: none; position: sticky; z-index: 20; top: 0; height: var(--bar); margin-bottom: calc(-1 * var(--bar)); color: var(--ink); transition: transform .3s; }
@@ -15,14 +15,14 @@
 .navpill a { display: grid; place-items: center; height: 34px; min-width: 34px; border-radius: 999px; color: var(--muted); text-decoration: none; font: 500 15px/1 var(--sans); }
 .navpill a:hover { color: var(--accent); }
 .navpill :is(.demos, .about) { padding: 0 10px; }
-.theme-toggle { all: unset; cursor: pointer; display: grid; place-items: center; width: 36px; height: 36px; margin-left: 4px; border-radius: 50%; color: var(--ink); border: 1px solid var(--line); }
-.theme-toggle:hover { border-color: var(--accent); color: var(--accent); background: transparent; }
+.theme-toggle, .text-toggle { all: unset; cursor: pointer; display: grid; place-items: center; width: 36px; height: 36px; margin-left: 4px; border-radius: 50%; color: var(--ink); border: 1px solid var(--line); }
+.theme-toggle:hover, .text-toggle:hover { border-color: var(--accent); color: var(--accent); background: transparent; }
 .menu-btn { all: unset; cursor: pointer; display: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--ink); border: 1px solid var(--line); }
-.menu-btn:hover { border-color: var(--accent); color: var(--accent); }
+.menu-btn:hover { border-color: var(--accent); color: var(--accent); background: transparent; }
 .menu { pointer-events: auto; inset: calc(var(--bar) - 4px) var(--pad) auto auto; margin: 0; padding: 6px; min-width: 200px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 32px -12px rgba(40, 20, 10, .35); }
 .menu:popover-open { display: flex; flex-direction: column; }
-.menu > a, .menu .theme-toggle { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: var(--ink); font: 500 15px/1 var(--sans); }
-.menu > a:hover, .menu .theme-toggle:hover { background: var(--head); color: var(--accent); }
+.menu > a, .menu :is(.theme-toggle, .text-toggle) { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: var(--ink); font: 500 .9375rem/1 var(--sans); }
+.menu > a:hover, .menu :is(.theme-toggle, .text-toggle):hover { background: var(--head); color: var(--accent); }
 .menu .theme-toggle > span { gap: 10px; align-items: center; }
 
 .hd { --h: calc(var(--m) + 32px + var(--nh) + 52px + var(--m)); container-type: inline-size; position: sticky; z-index: 19; top: calc(var(--bar) - var(--h)); height: var(--h); overflow: clip; background: var(--head); color: var(--ink); border-bottom: 1px solid var(--line); transition: transform .3s, background-color .3s; }
@@ -39,7 +39,7 @@
 .hd .pane { position: absolute; inset: 0 max(0px, 50% - min(var(--col), 100% - 2 * var(--pad)) / 2 - 70px); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   mask: linear-gradient(90deg, transparent, #000 64px, #000 calc(100% - 64px), transparent); }
 .hd-text { position: relative; height: 100%; --top: calc(var(--m) + 32px); }
-.kicker { font: 600 12.5px/1.4 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0; }
+.kicker { font: 600 .78125rem/1.4 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0; }
 .hd :is(.kicker, .hd-name, h1, .meta) { text-shadow: 0 0 2px var(--head), 0 0 6px var(--head), 0 0 12px var(--head); }
 .home .hd-name { position: absolute; z-index: 21; left: 0; top: var(--top); font: 400 var(--nh)/1 var(--serif); letter-spacing: -.02em; color: var(--ink); text-decoration: none; white-space: nowrap;
   transform-origin: 0 50%; }
@@ -52,8 +52,8 @@
 .hd-links a:hover { color: var(--accent); }
 .hd-links .ico { display: grid; place-items: center; width: 17px; height: 17px; }
 .hd:not(.home) .hd-text { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: max(var(--m), var(--bar)) 0 var(--m); box-sizing: border-box; }
-.hd:not(.home) h1 { font: 400 clamp(32px, 3.7vw, 51px)/1.05 var(--serif); letter-spacing: -.02em; margin: 0; text-wrap: balance; }
-.hd:not(.home) .meta { font: 500 14px/1 var(--sans); color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+.hd:not(.home) h1 { font: 400 clamp(2rem, 1.25rem + 2vw, 3.1875rem)/1.05 var(--serif); letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+.hd:not(.home) .meta { font: 500 .875rem/1 var(--sans); color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
 .hd-art { position: absolute; inset: 0; }
 .hd-art::after { pointer-events: none; content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7, 4, 13, .7), rgba(7, 4, 13, .2) 45%, rgba(7, 4, 13, .88)); }
 .on-art { --ink: #f6f1ff; --muted: #d4c8e2; --line: rgba(255, 255, 255, .24); --head: #07040d; --accent: #f9c46b; }
@@ -93,6 +93,8 @@
 .hd-art ~ .hd-text { pointer-events: none; }
 .hd-art ~ .hd-text a { pointer-events: auto; }
 .theme-toggle > span { display: none; }
+.text-toggle .tx-glyph { font: 400 15px/1 var(--serif); }
+.menu .text-toggle .tx-glyph { width: 16px; text-align: center; }
 :root[data-mode="auto"] .tt-auto, :root[data-mode="light"] .tt-light, :root[data-mode="dark"] .tt-dark { display: contents; }
 :root[data-mode="auto"] .menu .tt-auto, :root[data-mode="light"] .menu .tt-light, :root[data-mode="dark"] .menu .tt-dark { display: flex; }
 
@@ -108,7 +110,7 @@
 @media (max-width: 600px) {
   :root { --navw: 42px; }
   .navpill { padding: 3px; }
-  .navpill > :is(.demos, .about, .theme-toggle) { display: none; }
+  .navpill > :is(.demos, .about, .theme-toggle, .text-toggle) { display: none; }
   .menu-btn { display: grid; }
 }
 .hd-art { transition: opacity .25s; }
