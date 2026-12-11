@@ -13,7 +13,7 @@
 :root[data-text="135"] { font-size: 135%; --text-scale: 1.35; }
 :root[data-text="150"] { font-size: 150%; --text-scale: 1.5; }
 :root[data-theme="dark"] {
-  --bg: #26211d; --surface: #2e2823; --ink: #dcd3c5; --muted: #bdb5a7; --line: #40372f; --accent: #de885a; --head: #2c2621;
+  --bg: #26211d; --surface: #2e2823; --ink: #d6cdbf; --muted: #bdb5a7; --line: #40372f; --accent: #de885a; --head: #2c2621;
   color-scheme: dark;
 }
 
