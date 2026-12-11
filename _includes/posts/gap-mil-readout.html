@@ -1,21 +1,28 @@
 {%- comment -%}
-Dense-readout figure of the MIL post (assets/js/gap-mil.js, assets/css/gap-mil.css). Loads its own assets once per page.
+Dense-readout figure of the MIL post. This include writes the whole figure; assets/js/gap-mil.js loads the readout
+data, draws the cells and fills the lists (styles: assets/css/gap-mil.css). Loads its own assets once per page.
 Parameters:
   id       unique id on the page
-  variant  readout (one image) | pair (before and after an edit) | attack (one readout per attack step)
-           | pipeline (the classifier drawn as a row, with a switch that bypasses GAP; needs <name>_channels.json)
-  items    "name:Label;name:Label" (data files in assets/data/gap-mil/); a pair item is "before|after:Label"
+  variant  readout (one image; cells can be picked) | pair (before and after an edit) | attack (one readout per attack step)
+  items    "name:Label;name:Label" (data files in assets/data/gap-mil/<model>/); a pair item is "before|after:Label"
   labels   for pairs, "Before|After"
-  image    for pairs, "off": no image-level top 3 in the side panels (only the cells)
+  image    for pairs, "off": no image card in the side panels (only the cells)
   names    "off": the cells show colours only, no class names
-  models   the model menu, "key:Label;key:Label" (default: ResNet-50, ConvNeXt-B, Swin-B, MaxViT-B, ViT-M/16 GAP); data in assets/data/gap-mil/<key>/;
+  models   the model menu, "key:Label;key:Label" (default: ResNet-50, ConvNeXt-B, Swin-B, MaxViT-B, ViT-M/16 GAP);
            one model hides the menu
   wide     true: a .wide figure; otherwise the text width
   kicker, caption
-One item hides the image dock.
+One item hides the image dock. Pair and attack figures show a strip of small grids, one per step, when the data has
+more than one step (attack steps, or blocks of the network).
 {%- endcomment -%}
 {%- assign uid = include.id | default: 'gm' -%}
+{%- assign variant = include.variant | default: 'readout' -%}
 {%- assign items = include.items | split: ';' -%}
+{%- assign models = include.models | default: 'resnet50:ResNet-50;convnext:ConvNeXt-B;swin:Swin-B;maxvit:MaxViT-B;vitm:ViT-M/16 GAP' -%}
+{%- assign model_list = models | split: ';' -%}
+{%- assign first_model = model_list[0] | split: ':' | first -%}
+{%- assign first_item = items[0] | split: ':' | first -%}
+{%- assign labels = include.labels | default: 'Before|After' | split: '|' -%}
 {%- unless figure_gallery_assets -%}
 <link rel="stylesheet" href="{{ '/assets/css/figure-gallery.css' | relative_url }}">
 <script src="{{ '/assets/js/tile-reveal.js' | relative_url }}" defer></script>
@@ -29,10 +36,26 @@ One item hides the image dock.
 <script src="{{ '/assets/js/gap-mil.js' | relative_url }}" defer></script>
 {%- assign gap_mil_assets = true -%}
 {%- endunless -%}
-{%- assign first = items[0] | split: ':' | first -%}
+{%- capture image_card -%}
+<section class="fig-card"><p class="fig-card-title" data-part="image-title">Image</p><ol class="fig-scores" data-part="image-list"></ol></section>
+{%- endcapture -%}
+{%- capture cells_card -%}
+<section class="fig-card"><p class="fig-card-title" data-part="cells-title">Cells</p><ol class="fig-scores" data-part="cells-list"></ol>
+{%- if variant == 'readout' %}<button type="button" class="fig-link gm-clear" data-part="clear" hidden>Clear the cells</button>{% endif -%}
+</section>
+{%- endcapture -%}
+{%- capture strip -%}
+<div class="gm-strip" data-part="strip" hidden>
+      <div class="gm-film" role="slider" tabindex="0" aria-label="Step" data-part="film"><span class="gm-gel" aria-hidden="true" data-part="gel"></span></div>
+      <p class="fig-note" data-part="film-note"></p>
+    </div>
+{%- endcapture -%}
+{%- capture stage_inside -%}
+<img class="gm-img" alt="" decoding="async" data-part="image"><div class="gm-grid" data-part="grid"></div>
+{%- endcapture -%}
+{%- capture stage_class -%}gm-stage{% if include.names == 'off' %} no-names{% endif %}{%- endcapture -%}
 <figure class="fig{% if include.wide %} wide{% endif %} gm{% if items.size > 1 %} fg{% endif %}" id="{{ uid }}"{% if items.size > 1 %} data-fg{% endif %}
-  data-gm="{{ include.variant }}" data-base="{{ '/assets/data/gap-mil/' | relative_url }}"
-  {% if include.labels %}data-labels="{{ include.labels }}"{% endif %} {% if include.image %}data-image="{{ include.image }}"{% endif %} {% if include.names %}data-names="{{ include.names }}"{% endif %} {% if include.models %}data-models="{{ include.models }}"{% endif %} {% if items.size == 1 %}data-item="{{ first }}"{% endif %}>
+  data-gm="{{ variant }}" data-base="{{ '/assets/data/gap-mil/' | relative_url }}" data-model="{{ first_model }}" data-item="{{ first_item }}">
   {%- include fig-kicker.html id=uid kicker=include.kicker %}
   {%- if items.size > 1 %}
   <div class="fg-dock" role="tablist" aria-label="Choose an image">
@@ -52,6 +75,39 @@ One item hides the image dock.
     {%- endfor -%}
   </div>
   {%- endif %}
-  <div data-gm-app><p class="fg-note">This figure needs JavaScript.</p></div>
+  {%- if model_list.size > 1 %}
+  <div class="gm-model">{% include fig/select.html label="Model" options=models part="model" %}</div>
+  {%- endif %}
+  {% include fig/score-row.html %}
+  <template data-part="cell">
+    {%- if variant == 'readout' -%}<button type="button" class="gm-cell"><span class="gm-lab"></span></button>
+    {%- else -%}<span class="gm-cell is-static"><span class="gm-lab"></span></span>{%- endif -%}
+  </template>
+  {%- case variant -%}
+  {%- when 'pair' %}
+  <div class="gm-pair" data-part="app">
+    {{ strip }}
+    <p class="gm-cap gm-ca">{{ labels[0] }}</p>
+    <p class="gm-cap gm-cb">{{ labels[1] }}</p>
+    <div class="gm-left">{% unless include.image == 'off' %}{{ image_card }}{% endunless %}{{ cells_card }}</div>
+    <div class="{{ stage_class }} gm-ia" data-part="stage">{{ stage_inside }}</div>
+    <div class="{{ stage_class }} gm-ib" data-part="stage">{{ stage_inside }}</div>
+    <div class="gm-right">{% unless include.image == 'off' %}{{ image_card }}{% endunless %}{{ cells_card }}</div>
+  {%- when 'attack' %}
+  <div class="gm-att" data-part="app">
+    {{ strip }}
+    <div class="gm-left">{{ image_card }}</div>
+    <div class="{{ stage_class }}" data-part="stage">{{ stage_inside }}</div>
+    <div class="gm-right">{{ cells_card }}</div>
+  {%- else %}
+  <div class="gm-3col" data-part="app">
+    <div class="gm-left">{{ image_card }}</div>
+    <div class="{{ stage_class }}" data-part="stage">{{ stage_inside }}</div>
+    <div class="gm-right">{{ cells_card }}</div>
+  {%- endcase %}
+    <div class="gm-op">{% include fig/range.html label="Opacity" value=55 part="opacity" %}</div>
+  </div>
+  <p class="fg-note" data-part="error" hidden>This figure could not load its data.</p>
+  <noscript><p class="fg-note">This figure needs JavaScript.</p></noscript>
   {%- if include.caption %}<figcaption>{{ include.caption }}</figcaption>{% endif %}
 </figure>

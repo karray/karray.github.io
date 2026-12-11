@@ -1,0 +1,88 @@
+{%- comment -%}
+The classifier of the MIL post drawn as a row (image, encoder, features, GAP, pooled vector, linear head, output), with a
+switch that bypasses GAP: the head then scores every cell and the single answer splits into a dense readout. This
+include writes the whole diagram; assets/js/gap-mil.js colours the feature maps and the outputs from the readout data
+and animates the switch (styles: assets/css/gap-mil.css). Loads its own assets once per page.
+Parameters:
+  id      unique id on the page
+  model   "key:Label" (data in assets/data/gap-mil/<key>/; the label is printed in the encoder)
+  item    the image; needs <item>.json and <item>_channels.json (six feature maps of 7 x 7)
+  wide    true: a .wide figure; otherwise the text width
+  kicker, caption
+Elements with data-flip move when the switch flips: "scale" ones scale with their height, "stretch" ones (arrows) only
+in width, "move" ones (shape labels) not at all. data-skip marks what disappears when GAP is bypassed.
+{%- endcomment -%}
+{%- assign uid = include.id | default: 'gm-pipeline' -%}
+{%- assign model = include.model | split: ':' -%}
+{%- assign src = '/assets/img/posts/gap-mil/' | append: include.item | append: '.jpg' | relative_url -%}
+{%- unless gap_mil_assets -%}
+{%- unless page.styles contains '/assets/css/gap-mil.css' -%}
+<link rel="stylesheet" href="{{ '/assets/css/gap-mil.css' | relative_url }}">
+{%- endunless -%}
+<script src="{{ '/assets/js/gap-mil.js' | relative_url }}" defer></script>
+{%- assign gap_mil_assets = true -%}
+{%- endunless -%}
+<figure class="fig{% if include.wide %} wide{% endif %} gm" id="{{ uid }}"
+  data-gm="pipeline" data-base="{{ '/assets/data/gap-mil/' | relative_url }}" data-model="{{ model[0] }}" data-item="{{ include.item }}">
+  {%- include fig-kicker.html id=uid kicker=include.kicker %}
+  <div class="gmp-controls">{% include fig/switch.html label="Bypass GAP" part="bypass" %}</div>
+  <div class="gmp-app">
+    <div class="gmp-pipe" data-part="pipe">
+      <div class="gmp-node">
+        <img class="gmp-in" alt="" src="{{ src }}" decoding="async" data-flip="scale">
+        <small class="gmp-shape" data-flip="move">image · 3 × 224 × 224</small>
+      </div>
+      <span class="gmp-arrow" aria-hidden="true" data-flip="stretch"></span>
+      <div class="gmp-node">
+        <div class="gmp-block gmp-enc" data-flip="scale"><strong>Encoder</strong><span>{{ model[1] }}</span></div>
+        <small class="gmp-shape" data-flip="move"></small>
+      </div>
+      <span class="gmp-arrow" aria-hidden="true" data-flip="stretch"></span>
+      <div class="gmp-node">
+        <div class="gmp-stack" data-flip="scale">
+          {%- for _m in (1..6) %}
+          <div class="gmp-map gmp-slice" data-part="slice">{% for _c in (1..49) %}<i></i>{% endfor %}</div>
+          {%- endfor %}
+        </div>
+        <small class="gmp-shape" data-flip="move">features · 2048 × 7 × 7</small>
+      </div>
+      <span class="gmp-arrow" aria-hidden="true" data-flip="stretch"></span>
+      <div class="gmp-node gmp-skip" data-skip data-flip="scale">
+        <div class="gmp-block gmp-gap"><strong>GAP</strong><span class="gmp-math">$\displaystyle \bar h = \frac{1}{49}\sum_{i=1}^{49} h_i$</span></div>
+        <small class="gmp-shape"></small>
+      </div>
+      <span class="gmp-arrow gmp-skip" aria-hidden="true" data-skip data-flip="stretch"></span>
+      <div class="gmp-node gmp-skip" data-skip data-flip="scale">
+        <div class="gmp-pstack">{% for _m in (1..6) %}<i class="gmp-ptile" data-part="pooled"></i>{% endfor %}</div>
+        <small class="gmp-shape">pooled<br>2048 × 1 × 1</small>
+      </div>
+      <span class="gmp-arrow gmp-skip" aria-hidden="true" data-skip data-flip="stretch"></span>
+      <div class="gmp-node">
+        <div class="gmp-block gmp-head" data-flip="scale"><strong>Linear head</strong><span>W · h + b</span></div>
+        <small class="gmp-shape gmp-head-shape" data-flip="move"><span class="gmp-if-bypass">applied to every cell</span></small>
+      </div>
+      <span class="gmp-arrow" aria-hidden="true" data-flip="stretch"></span>
+      <div class="gmp-node gmp-n-out">
+        <div class="gmp-ostack" data-flip="scale">
+          <div class="gmp-layer is-front" data-part="layer">
+            <img class="gm-img" alt="" src="{{ src }}" decoding="async">
+            <div class="gmp-lgrid" data-part="layer-cells">{% for _c in (1..49) %}<span class="gmp-lc"></span>{% endfor %}</div>
+            <div class="gmp-lgrid gmp-names">{% for _c in (1..49) %}<span class="gm-lab" data-part="name"></span>{% endfor %}</div>
+            <span class="gmp-tile" data-part="layer-tile"></span>
+          </div>
+          {%- for _l in (1..4) %}
+          <div class="gmp-layer" data-part="layer">
+            <div class="gmp-lgrid" data-part="layer-cells">{% for _c in (1..49) %}<span class="gmp-lc"></span>{% endfor %}</div>
+            <span class="gmp-tile" data-part="layer-tile"></span>
+          </div>
+          {%- endfor %}
+          <span class="gmp-one"><strong data-part="answer"></strong><span data-part="answer-value"></span></span>
+        </div>
+        <small class="gmp-shape" data-flip="move"><span class="gmp-if-gap">logits · 1000 × 1 × 1, one answer for the whole picture</span><span class="gmp-if-bypass">dense readout · 1000 × 7 × 7; front: each cell’s top class, behind: score maps</span></small>
+      </div>
+    </div>
+  </div>
+  <p class="fg-note" data-part="error" hidden>This figure could not load its data.</p>
+  <noscript><p class="fg-note">This figure needs JavaScript.</p></noscript>
+  {%- if include.caption %}<figcaption>{{ include.caption }}</figcaption>{% endif %}
+</figure>

@@ -1,457 +1,506 @@
-/* Dense-readout figures of the MIL post. Precomputed readouts (assets/data/gap-mil/<name>.json, written by
-   gap_mil_revision/scripts/blog_readouts.py). Each readout ("step") holds the image logits and the 49 cell logits for a
-   subset of classes, and every cell's top 5. Attack and layer files hold one readout per attack step or per block.
-   The image picker is the figure-gallery dock; this script watches its selection. No model runs in the browser.
-   Cells can be picked only in the main readout figure; elsewhere hovering (or tapping) a cell only shows its top 5.
-   The pipeline figure draws the classifier itself, with a switch that bypasses GAP. */
+/* Dense-readout and pipeline figures of the MIL post. The includes (_includes/posts/gap-mil-readout.html and
+   gap-mil-pipeline.html) write every element of a figure; this script loads the precomputed readouts, colours the cells,
+   fills the score lists and reacts to the controls. It finds elements by their data-part attribute. No model runs in
+   the browser.
+
+   A readout file (assets/data/gap-mil/<model>/<item>.json, written by gap_mil_revision/scripts/blog_readouts.py) holds
+   the grid size, the class names and one or more steps: one per attack step or per network block. A step has the
+   class ids it keeps (ids), their scores in every cell (Z, one row per class), each cell's top five as [class, score]
+   pairs (top) and the image scores (logit; when left out, the mean of Z). Attack and block files also name the class
+   the edit aims at (target); attack files name the class the image starts as (start). Cell i sits in column
+   i % grid and row floor(i / grid). */
 (() => {
   'use strict';
-  if (window.GapMil) return;
 
   const PALETTE = ['#4e79a7', '#f28e2b', '#59a14f', '#b07aa1', '#edc948', '#76b7b2', '#ff9da7', '#9c755f', '#bab0ac'];
-  const OTHER = '#8c8c8c', TARGET = '#e15759';
-  const OPACITY = 55;
+  const OTHER_COLOUR = '#8c8c8c', TARGET_COLOUR = '#e15759';
+  const SEISMIC = [[0, 0, 77], [0, 0, 255], [255, 255, 255], [255, 0, 0], [128, 0, 0]];
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  const SEISMIC = [[0, 0, 77], [0, 0, 255], [255, 255, 255], [255, 0, 0], [128, 0, 0]];
-  const cmap = (x) => {
+  // The colour of x in [-1, 1] on a diverging map: dark blue, blue, white, red, dark red.
+  function seismic(x) {
     const t = (Math.max(-1, Math.min(1, x)) + 1) / 2 * (SEISMIC.length - 1);
-    const i = Math.min(SEISMIC.length - 2, Math.floor(t)), f = t - i, [a, b] = [SEISMIC[i], SEISMIC[i + 1]];
-    return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',')})`;
-  };
+    const i = Math.min(SEISMIC.length - 2, Math.floor(t)), f = t - i;
+    const rgb = SEISMIC[i].map((a, k) => Math.round(a + (SEISMIC[i + 1][k] - a) * f));
+    return `rgb(${rgb.join(',')})`;
+  }
 
-  const h = (tag, attrs = {}, ...kids) => {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (v == null || v === false) continue;
-      if (k === 'class') el.className = v;
-      else if (k === 'text') el.textContent = v;
-      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-      else el.setAttribute(k, v === true ? '' : v);
+  // Fetches a readout file once. Every step gets three lookups: k (class id to its row in Z and logit), top1 (each
+  // cell's first class) and order (the class ids by image score, highest first).
+  const files = new Map();
+  function loadReadout(url) {
+    if (!files.has(url)) {
+      files.set(url, fetch(url).then((r) => {
+        if (!r.ok) throw new Error(`${r.status} ${url}`);
+        return r.json();
+      }).then((d) => {
+        for (const s of d.steps) {
+          s.logit ??= s.Z.map((row) => row.reduce((a, b) => a + b, 0) / row.length);
+          s.k = new Map(s.ids.map((c, k) => [c, k]));
+          s.top1 = s.top.map((cell) => cell[0][0]);
+          s.order = [...s.ids].sort((a, b) => s.logit[s.k.get(b)] - s.logit[s.k.get(a)]);
+        }
+        return d;
+      }));
     }
-    el.append(...kids.flat().filter((x) => x != null && x !== false));
-    return el;
-  };
-  const fmt = (v, d = 2) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
-  const sum = (a) => a.reduce((s, x) => s + x, 0);
-  const range = (n) => [...Array(n).keys()];
-  const where = (d, i) => `(${(i % d.grid) + 1}, ${Math.floor(i / d.grid) + 1})`;
-  const absMax = (arrays) => Math.max(1e-9, ...arrays.flat().map(Math.abs));
+    return files.get(url);
+  }
 
-  const cache = new Map();
-  const load = (base, name) => {
-    if (!cache.has(name)) cache.set(name, fetch(`${base}${name}.json`).then((r) => r.json()).then(prep));
-    return cache.get(name);
-  };
-  const prep = (d) => {
-    d.n = d.grid * d.grid;
-    d.name = (c) => d.names[c] ?? String(c);
-    for (const s of d.steps) {
-      if (d.maxErr != null) s.logit = s.Z.map((row) => sum(row) / d.n);
-      s.k = new Map(s.ids.map((c, k) => [c, k]));
-      s.top1 = s.top.map((cell) => cell[0][0]);
-      s.scores = (c) => (s.k.has(c) ? s.Z[s.k.get(c)] : null);
-      s.image = (c) => (s.k.has(c) ? s.logit[s.k.get(c)] : NaN);
-      s.rank = (n) => range(s.ids.length).sort((a, b) => s.logit[b] - s.logit[a]).slice(0, n).map((k) => s.ids[k]);
-    }
-    d.colour = colours([d]);
-    return d;
-  };
-  const colours = (ds) => {
+  // One colour per class across the given files: the target red, then the palette in order of how many cells a class
+  // wins, then grey.
+  function classColours(ds) {
     const wins = new Map();
     for (const d of ds) for (const s of d.steps) for (const c of s.top1) wins.set(c, (wins.get(c) || 0) + 1);
-    const t = ds[0].target;
-    const map = new Map(t != null ? [[t, TARGET]] : []);
+    const colours = new Map();
+    if (ds[0].target != null) colours.set(ds[0].target, TARGET_COLOUR);
     let p = 0;
-    for (const [c] of [...wins].sort((a, b) => b[1] - a[1])) if (!map.has(c)) map.set(c, p < PALETTE.length ? PALETTE[p++] : OTHER);
-    return (c) => map.get(c) || OTHER;
-  };
+    for (const [c] of [...wins].sort((a, b) => b[1] - a[1])) {
+      if (!colours.has(c)) colours.set(c, PALETTE[p++] ?? OTHER_COLOUR);
+    }
+    return colours;
+  }
 
-  const stage = (d, { interactive = false, label = '', names = true } = {}) => {
-    const cells = range(d.n).map((i) => (interactive
-      ? h('button', { type: 'button', class: 'gm-cell', 'aria-label': `${label}cell ${where(d, i)}` }, h('span', { class: 'gm-lab' }))
-      : h('span', { class: 'gm-cell is-static' }, h('span', { class: 'gm-lab' }))));
-    const el = h('div', { class: `gm-stage${d.grid > 10 ? ' is-fine' : ''}${names ? '' : ' no-names'}` }, h('img', { class: 'gm-img', src: d.image, alt: '', decoding: 'async' }),
-      h('div', { class: 'gm-grid', style: `--gm-n:${d.grid}` }, cells));
-    const paint = (cell, colour, text, title) => {
-      cell.style.setProperty('--c', colour);
-      cell.firstChild.textContent = text; cell.title = title;
-    };
-    return {
-      el, cells,
-      names(s) { cells.forEach((cell, i) => paint(cell, d.colour(s.top1[i]), d.name(s.top1[i]), `${d.name(s.top1[i])} ${fmt(s.top[i][0][1], 1)}`)); },
-      values(vals, max = absMax([vals])) { cells.forEach((cell, i) => paint(cell, cmap(vals[i] / max), fmt(vals[i], 1), fmt(vals[i], 2))); },
-      mark(set, cls) { cells.forEach((cell, i) => cell.classList.toggle(cls, set.has(i))); },
-    };
-  };
+  // Readout, pair and attack figures: one image (or a before and an after image) as a grid of cells, each showing the
+  // class it ranks first, with an image card and a cells card beside it. Picking a class in a list shows its score
+  // in every cell. Pair and attack files with several steps get a strip of small grids to move through them.
+  function mountReadout(root) {
+    const kind = root.dataset.gm;
+    const app = root.querySelector('[data-part=app]');
+    const stages = [...root.querySelectorAll('[data-part=stage]')];
+    const imageTitles = [...root.querySelectorAll('[data-part=image-title]')];
+    const imageLists = [...root.querySelectorAll('[data-part=image-list]')];
+    const cellsTitles = [...root.querySelectorAll('[data-part=cells-title]')];
+    const cellsLists = [...root.querySelectorAll('[data-part=cells-list]')];
+    const clear = root.querySelector('[data-part=clear]');
+    const strip = root.querySelector('[data-part=strip]');
+    const film = root.querySelector('[data-part=film]');
+    const gel = root.querySelector('[data-part=gel]');
+    const filmNote = root.querySelector('[data-part=film-note]');
+    const opacity = root.querySelector('[data-part=opacity]');
+    const opacityValue = root.querySelector('[data-part=opacity-value]');
+    const model = root.querySelector('[data-part=model]');
+    const tabs = [...root.querySelectorAll('[role=tablist] [role=tab]')];
+    const rowTemplate = root.querySelector('[data-part=score-row]');
+    const cellTemplate = root.querySelector('[data-part=cell]');
 
-  const opacity = (...stages) => {
-    const input = h('input', { type: 'range', min: 0, max: 100, step: 5, value: OPACITY, 'aria-label': 'Opacity of the readout' });
-    const out = h('output', { text: `${OPACITY}%` });
-    const set = () => { stages.forEach((st) => st.el.style.setProperty('--gm-alpha', input.value / 100)); out.textContent = `${input.value}%`; };
-    input.addEventListener('input', set); set();
-    return h('label', { class: 'gm-opacity' }, h('span', { text: 'Opacity' }), input, out);
-  };
+    // data: the loaded files (two for a pair); colours: class colours shared by them; key: the class every image card
+    // lists; cells: the cell elements of each stage; minis: the small grids of the strip; t: the step shown; cls: the
+    // class whose scores the cells show (null: each cell's top class); hover: the hovered cell (-1: none); picked: the
+    // cells picked in a readout figure.
+    const state = { item: null, data: [], colours: new Map(), key: null, cells: [], minis: [], t: 0, cls: null, hover: -1, picked: new Set() };
 
-  const bindCells = (st, { hover, toggle }) => {
-    st.cells.forEach((cell, i) => {
-      cell.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover(i); });
-      cell.addEventListener('click', () => toggle(i));
-    });
-    st.el.addEventListener('pointerleave', () => hover(-1));
-  };
-
-  const bindHover = (st, hover) => {
-    st.cells.forEach((cell, i) => {
-      cell.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover(i); });
-      cell.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') hover(i); });
-    });
-    st.el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hover(-1); });
-  };
-
-  const list = (d, rows, { pick, active, digits = 2, pickable = () => true }) => {
-    const max = Math.max(...rows.map((r) => Math.abs(r.v)), 1e-9);
-    return h('ol', { class: 'gm-list' }, rows.map((r) => h('li', {}, h('button', {
-      type: 'button', class: `gm-row${active === r.c ? ' is-on' : ''}`, disabled: !pickable(r.c),
-      'aria-pressed': String(active === r.c), onclick: () => pick(r.c),
-    },
-    h('span', { class: 'gm-name', text: d.name(r.c) }),
-    h('span', { class: 'gm-val', text: r.n != null ? `×${r.n}` : fmt(r.v, digits) }),
-    h('span', { class: 'gm-track' }, h('span', { class: `gm-fill${r.v < 0 ? ' is-neg' : ''}`, style: `width:${Math.abs(r.v) / max * 100}%;background:${d.colour(r.c)}` }))))));
-  };
-  const card = (title, ...kids) => h('section', { class: 'gm-card' }, title ? h('h4', { class: 'gm-h', text: title }) : null, ...kids);
-
-  const imageRows = (s, n, extra = []) => {
-    const cs = s.rank(n);
-    for (const c of extra) if (c != null && !cs.includes(c) && s.k.has(c)) cs.push(c);
-    return cs.map((c) => ({ c, v: s.image(c) }));
-  };
-  const cellRows = (s, cells) => {
-    const best = new Map();
-    for (const i of cells) for (const [c, v] of s.top[i]) best.set(c, Math.max(best.get(c) ?? -Infinity, v));
-    return [...best].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, v]) => ({ c, v }));
-  };
-  const gridRows = (s) => {
-    const n = new Map();
-    for (const c of s.top1) n.set(c, (n.get(c) || 0) + 1);
-    return [...n].sort((a, b) => b[1] - a[1]).map(([c, k]) => ({ c, v: k, n: k }));
-  };
-
-  const filmstrip = (ds, set, { label, text }) => {
-    const T = ds[0].steps.length - 1, target = ds[0].target;
-    const grid = (d, t) => h('span', { class: 'gm-mini-grid', style: `--gm-n:${d.grid}` }, d.steps[t].top1.map((c) => h('i', {
-      style: `background:${c === target ? TARGET : c === d.start ? d.colour(d.start) : 'var(--fig-track)'}`,
-    })));
-    const minis = range(T + 1).map((t) => {
-      const lab = h('small', { text: label(t) }), maps = ds.map((d) => grid(d, t));
-      return h('span', { class: 'gm-mini' }, ds.length === 2 ? [maps[0], lab, maps[1]] : [...maps, lab]);
-    });
-    const gel = h('span', { class: 'gm-gel', 'aria-hidden': 'true' });
-    const el = h('div', { class: 'gm-film', role: 'slider', tabindex: 0, 'aria-valuemin': 0, 'aria-valuemax': T }, gel, minis);
-    let cur = -1, drag = false, pointer = null;
-    const edge = { L: { x: 0, v: 0 }, R: { x: 0, v: 0 } };
-    let frame = 0, placed = false;
-    const box = (t) => [minis[t].offsetLeft, minis[t].offsetLeft + minis[t].offsetWidth];
-    const targets = () => {
-      const w = minis[0].offsetWidth, [l, r] = box(Math.max(0, cur));
-      if (pointer == null) return [l, r, null];
-      const p = Math.max(box(0)[0] + w / 2, Math.min(box(T)[1] - w / 2, pointer));
-      return p >= (l + r) / 2
-        ? [Math.max(l, p + w / 2 - 2 * w), p + w / 2, 'R']
-        : [p - w / 2, Math.min(r, p - w / 2 + 2 * w), 'L'];
-    };
-    const draw = () => {
-      const w = minis[0].offsetWidth, len = edge.R.x - edge.L.x, stretch = Math.max(0, Math.min(1, (len - w) / w));
-      gel.style.transform = `translateX(${edge.L.x}px) scaleY(${1 - 0.12 * stretch})`;
-      gel.style.width = `${len}px`;
-    };
-    const tick = () => {
-      const [tl, tr, held] = targets();
-      const moving = (edge.R.x + edge.L.x) / 2 < (tl + tr) / 2 ? 'R' : 'L';
-      let busy = false;
-      for (const [k, t] of [['L', tl], ['R', tr]]) {
-        const e = edge[k];
-        if (k === held) { e.x = t; e.v = 0; continue; }
-        const stiff = k === moving ? 0.3 : 0.17;
-        e.v = (e.v + (t - e.x) * stiff) * 0.62;
-        e.x = Math.max(box(0)[0], Math.min(box(T)[1], e.x + e.v));
-        if (Math.abs(t - e.x) > 0.3 || Math.abs(e.v) > 0.3) busy = true; else { e.x = t; e.v = 0; }
-      }
-      draw();
-      frame = busy || drag ? requestAnimationFrame(tick) : 0;
-    };
-    const kick = () => {
-      if (!placed || calm.matches) {
-        [edge.L.x, edge.R.x] = targets(); edge.L.v = edge.R.v = 0; placed = true; draw(); return;
-      }
-      if (!frame) frame = requestAnimationFrame(tick);
-    };
-    const go = (t) => { if (t !== cur) set(t); };
-    const follow = (e) => {
-      const r = el.getBoundingClientRect();
-      pointer = e.clientX - r.left;
-      let best = 0;
-      minis.forEach((m, t) => { const c = m.offsetLeft + m.offsetWidth / 2; if (Math.abs(c - pointer) < Math.abs(minis[best].offsetLeft + minis[best].offsetWidth / 2 - pointer)) best = t; });
-      go(best);
-      kick();
-    };
-    el.addEventListener('pointerdown', (e) => { drag = true; el.setPointerCapture(e.pointerId); follow(e); });
-    el.addEventListener('pointermove', (e) => { if (drag) follow(e); });
-    const end = () => { if (drag) { drag = false; pointer = null; kick(); } };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-    el.addEventListener('keydown', (e) => {
-      const next = { ArrowLeft: cur - 1, ArrowDown: cur - 1, ArrowRight: cur + 1, ArrowUp: cur + 1, Home: 0, End: T }[e.key];
-      if (next == null) return;
-      e.preventDefault(); go(Math.max(0, Math.min(T, next)));
-    });
-    new ResizeObserver(() => { placed = false; kick(); }).observe(el);
-    return {
-      el: h('div', {}, el, h('p', { class: 'gm-note', text })),
-      update(t, valuetext) {
-        cur = t;
-        requestAnimationFrame(kick);
-        minis.forEach((m, j) => m.classList.toggle('is-on', j === t));
-        el.setAttribute('aria-valuenow', t);
-        el.setAttribute('aria-valuetext', valuetext);
-      },
-    };
-  };
-
-  const readout = (app, d) => {
-    const s = d.steps[0];
-    const st = stage(d, { interactive: true });
-    const state = { cls: null, picked: new Set(), hover: -1 };
-    const left = h('div', { class: 'gm-left' }), right = h('div', { class: 'gm-right' });
-    const pickable = (c) => !!s.scores(c);
-    const pick = (c) => { state.picked.clear(); state.hover = -1; state.cls = state.cls === c ? null : c; render(); };
-    const render = () => {
-      if (state.cls != null) st.values(s.scores(state.cls)); else st.names(s);
-      st.mark(state.picked, 'is-picked'); st.mark(new Set(state.hover >= 0 ? [state.hover] : []), 'is-hover');
-      left.replaceChildren(
-        card('Image', list(d, imageRows(s, 9), { pick, active: state.cls, pickable })));
+    function render() {
+      const { data, t, cls } = state;
+      const T = data[0].steps.length - 1;
       const look = state.hover >= 0 ? [state.hover] : [...state.picked];
-      right.replaceChildren(look.length
-        ? card(look.length === 1 ? `Cell at ${where(d, look[0])}` : `${look.length} cells`,
-          list(d, cellRows(s, look), { pick, active: state.cls, digits: 1, pickable }),
-          state.picked.size ? h('button', { type: 'button', class: 'gm-link', text: 'Clear the cells', onclick: () => { state.picked.clear(); render(); } }) : null)
-        : card('Cells',
-          list(d, gridRows(s), { pick, active: state.cls, pickable })));
-    };
-    bindCells(st, {
-      hover: (i) => { if (state.cls == null && state.hover !== i) { state.hover = i; render(); } },
-      toggle: (i) => {
+      // the scores of a picked class share one colour scale over all files and steps, so they compare
+      let max = 1e-9;
+      if (cls != null) {
+        for (const d of data) for (const s of d.steps) if (s.k.has(cls)) for (const v of s.Z[s.k.get(cls)]) max = Math.max(max, Math.abs(v));
+      }
+      data.forEach((d, j) => {
+        const s = d.steps[t];
+        const scores = cls != null && s.k.has(cls) ? s.Z[s.k.get(cls)] : null;
+        state.cells[j].forEach((cell, i) => {
+          const c = s.top1[i];
+          if (scores) {
+            cell.style.setProperty('--c', seismic(scores[i] / max));
+            cell.firstElementChild.textContent = scores[i].toFixed(1).replace('-', '−');
+            cell.title = scores[i].toFixed(2).replace('-', '−');
+          } else {
+            cell.style.setProperty('--c', state.colours.get(c) ?? OTHER_COLOUR);
+            cell.firstElementChild.textContent = d.names[c];
+            cell.title = `${d.names[c]} ${s.top[i][0][1].toFixed(1)}`;
+          }
+          cell.classList.toggle('is-hover', i === state.hover);
+          cell.classList.toggle('is-picked', state.picked.has(i));
+        });
+
+        if (imageLists[j]) {
+          const classes = s.order.slice(0, kind === 'pair' ? 3 : 9);
+          for (const c of [d.start, state.key]) if (c != null && !classes.includes(c) && s.k.has(c)) classes.push(c);
+          imageTitles[j].textContent = kind === 'attack' ? `Image, step ${t}` : 'Image';
+          fillList(imageLists[j], classes.map((c) => ({ c, v: s.logit[s.k.get(c)] })), d, s, 2);
+        }
+
+        // the cells card: the classes of the hovered or picked cells, each at its best score, or else how many cells
+        // each class wins
+        let title, rows;
+        if (look.length) {
+          const best = new Map();
+          for (const i of look) for (const [c, v] of s.top[i]) best.set(c, Math.max(best.get(c) ?? -Infinity, v));
+          rows = [...best].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, v]) => ({ c, v }));
+          title = look.length > 1 ? `${look.length} cells` : `Cell at (${look[0] % d.grid + 1}, ${Math.floor(look[0] / d.grid) + 1})`;
+        } else {
+          const wins = new Map();
+          for (const c of s.top1) wins.set(c, (wins.get(c) || 0) + 1);
+          rows = [...wins].sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ c, v: n, n }));
+          title = 'Cells';
+        }
+        if (kind === 'pair' && T > 0) title += `, ${data[0].labels[t]}`;
+        cellsTitles[j].textContent = title;
+        fillList(cellsLists[j], rows, d, s, 1);
+      });
+
+      if (clear) clear.hidden = state.picked.size === 0;
+      if (T > 0) {
+        state.minis.forEach((mini, k) => mini.classList.toggle('is-on', k === t));
+        film.setAttribute('aria-valuenow', t);
+        film.setAttribute('aria-valuetext', kind === 'attack' ? `Step ${t} of ${T}` : data[0].labels[t]);
+        requestAnimationFrame(moveGel);
+      }
+    }
+
+    // Fills a score list, one row per {c, v, n}: the class name, its score v with the given digits (or ×n, a number
+    // of cells) and a bar as long as |v| over the longest. A row picks its class; classes the step lacks are disabled.
+    function fillList(list, rows, d, s, digits) {
+      const max = Math.max(1e-9, ...rows.map((r) => Math.abs(r.v)));
+      list.replaceChildren(...rows.map((r) => {
+        const li = rowTemplate.content.firstElementChild.cloneNode(true);
+        const row = li.firstElementChild, fill = li.querySelector('[data-part=fill]');
+        li.querySelector('[data-part=name]').textContent = d.names[r.c] ?? r.c;
+        li.querySelector('[data-part=value]').textContent = r.n != null ? `×${r.n}` : r.v.toFixed(digits).replace('-', '−');
+        fill.style.width = `${Math.abs(r.v) / max * 100}%`;
+        fill.style.background = state.colours.get(r.c) ?? OTHER_COLOUR;
+        fill.classList.toggle('is-neg', r.v < 0);
+        row.classList.toggle('is-on', r.c === state.cls);
+        row.setAttribute('aria-pressed', String(r.c === state.cls));
+        row.disabled = !s.k.has(r.c);
+        row.addEventListener('click', () => pick(r.c));
+        return li;
+      }));
+    }
+
+    function pick(c) {
+      state.cls = state.cls === c ? null : c;
+      if (kind === 'readout') {
+        state.picked.clear();
         state.hover = -1;
-        if (state.cls != null) state.cls = null;
-        state.picked.has(i) ? state.picked.delete(i) : state.picked.add(i);
+      }
+      render();
+    }
+
+    // A readout keeps showing a picked class while the pointer moves over the cells; the other figures follow it.
+    function hoverCell(i) {
+      if (kind === 'readout' && state.cls != null) return;
+      if (state.hover === i) return;
+      state.hover = i;
+      render();
+    }
+
+    function toggleCell(i) {
+      state.hover = -1;
+      state.cls = null;
+      if (state.picked.has(i)) state.picked.delete(i);
+      else state.picked.add(i);
+      render();
+    }
+
+    async function show() {
+      app.hidden = false;
+      root.querySelector('[data-part=error]').hidden = true;
+      app.classList.add('is-loading');
+      try {
+        const names = state.item.split('|');
+        const modelKey = model ? model.value : root.dataset.model;
+        const data = await Promise.all(names.map((name) => loadReadout(`${root.dataset.base}${modelKey}/${name}.json`)));
+        const first = data[0], T = first.steps.length - 1;
+        const flipAt = first.steps.findIndex((s) => s.order[0] === first.target);
+        Object.assign(state, {
+          data,
+          colours: classColours(data),
+          key: first.target ?? first.steps[T].order[0],
+          t: kind === 'attack' && flipAt >= 0 ? flipAt : T,
+          cls: null,
+          hover: -1,
+        });
+        state.picked.clear();
+
+        state.cells = data.map((d, j) => {
+          stages[j].querySelector('[data-part=image]').src = d.image;
+          stages[j].classList.toggle('is-fine', d.grid > 10);
+          const grid = stages[j].querySelector('[data-part=grid]');
+          grid.style.setProperty('--gm-n', d.grid);
+          const cells = Array.from({ length: d.grid * d.grid }, (_, i) => {
+            const cell = cellTemplate.content.firstElementChild.cloneNode(true);
+            cell.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hoverCell(i); });
+            if (kind === 'readout') {
+              cell.setAttribute('aria-label', `cell (${i % d.grid + 1}, ${Math.floor(i / d.grid) + 1})`);
+              cell.addEventListener('click', () => toggleCell(i));
+            } else {
+              cell.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') hoverCell(i); });
+            }
+            return cell;
+          });
+          grid.replaceChildren(...cells);
+          return cells;
+        });
+
+        // the strip: one small grid per step (two side by side for a pair), red where a cell votes the target
+        state.minis = [];
+        if (strip) {
+          strip.hidden = T === 0;
+          app.classList.toggle('has-film', T > 0);
+        }
+        if (T > 0) {
+          state.minis = first.steps.map((_, t) => {
+            const grids = data.map((d) => {
+              const grid = document.createElement('span');
+              grid.className = 'gm-mini-grid';
+              grid.style.setProperty('--gm-n', d.grid);
+              for (const c of d.steps[t].top1) {
+                const dot = document.createElement('i');
+                if (c === d.target) dot.style.background = TARGET_COLOUR;
+                else if (c === d.start) dot.style.background = state.colours.get(c);
+                grid.append(dot);
+              }
+              return grid;
+            });
+            const label = document.createElement('small');
+            if (kind === 'attack') label.textContent = t === 0 || t === T || t === flipAt ? t : '';
+            else label.textContent = first.labels[t].replace(/stage (\d+), block (\d+)/, '$1.$2').replace(/^block /, '');
+            const mini = document.createElement('span');
+            mini.className = 'gm-mini';
+            mini.append(...(grids.length === 2 ? [grids[0], label, grids[1]] : [grids[0], label]));
+            return mini;
+          });
+          film.replaceChildren(gel, ...state.minis);
+          film.setAttribute('aria-valuemax', T);
+          filmNote.textContent = `Red cells vote ${first.names[first.target]}.`;
+          placed = false;
+        }
         render();
-      },
-    });
-    app.replaceChildren(h('div', { class: 'gm-3col' }, left, st.el, right, h('div', { class: 'gm-op' }, opacity(st))));
-    render();
-  };
+      } catch (err) {
+        app.hidden = true;
+        root.querySelector('[data-part=error]').hidden = false;
+        console.error(err);
+      } finally {
+        app.classList.remove('is-loading');
+      }
+    }
 
-  const attack = (app, d) => {
-    const st = stage(d);
-    const T = d.steps.length - 1;
-    const flipAt = d.steps.findIndex((x) => x.rank(1)[0] === d.target);
-    const state = { t: flipAt >= 0 ? flipAt : T, cls: null, hover: -1 };
-    const left = h('div', { class: 'gm-left' }), right = h('div', { class: 'gm-right' });
-    const pick = (c) => { state.cls = state.cls === c ? null : c; render(); };
-    const film = filmstrip([d], (t) => { state.t = t; render(); }, {
-      label: (t) => (t === 0 || t === T || t === flipAt ? String(t) : ''),
-      text: `Red cells vote ${d.name(d.target)}.`,
-    });
-    const render = () => {
-      const s = d.steps[state.t];
-      if (state.cls != null && s.scores(state.cls)) st.values(s.scores(state.cls), absMax(d.steps.map((x) => x.scores(state.cls) || []))); else st.names(s);
-      const pickable = (c) => !!s.scores(c);
-      left.replaceChildren(card(`Image, step ${state.t}`,
-        list(d, imageRows(s, 9, [d.start, d.target]), { pick, active: state.cls, pickable })));
-      st.mark(new Set(state.hover >= 0 ? [state.hover] : []), 'is-hover');
-      right.replaceChildren(state.hover >= 0
-        ? card(`Cell at ${where(d, state.hover)}`, list(d, s.top[state.hover].map(([c, v]) => ({ c, v })), { pick, active: state.cls, digits: 1, pickable }))
-        : card('Cells', list(d, gridRows(s), { pick, active: state.cls, pickable })));
-      film.update(state.t, `Step ${state.t} of ${T}`);
-    };
-    bindHover(st, (i) => { state.hover = i; render(); });
-    app.replaceChildren(h('div', { class: 'gm-att' }, h('div', { class: 'gm-strip' }, film.el), left, st.el, right, h('div', { class: 'gm-op' }, opacity(st))));
-    render();
-  };
+    // The gel: a frame around the current step's grid in the strip. It follows the step like a spring, and while the
+    // strip is dragged it reaches two grids wide towards the pointer. edge.L and edge.R are its sides, each with a
+    // position x and a speed v.
+    const edge = { L: { x: 0, v: 0 }, R: { x: 0, v: 0 } };
+    let frame = 0, placed = false, dragging = false, pointer = null;
 
-  const pair = (app, ds, labels, { image = true, names = true } = {}) => {
-    const [a, b] = ds;
-    a.colour = b.colour = colours(ds);
-    const T = a.steps.length - 1;
-    const key = a.target ?? a.steps[T].rank(1)[0];
-    const sts = ds.map((d) => stage(d, { names }));
-    const state = { t: T, cls: null, hover: -1 };
-    const sides = [h('div', { class: 'gm-left' }), h('div', { class: 'gm-right' })];
-    const pick = (c) => { state.cls = state.cls === c ? null : c; render(); };
-    const film = T > 0 ? filmstrip(ds, (t) => { state.t = t; render(); }, {
-      label: (t) => a.labels[t].replace(/stage (\d+), block (\d+)/, '$1.$2').replace(/^block /, ''),
-      text: `Red cells vote ${a.name(a.target)}.`,
-    }) : null;
-    const render = () => {
-      const steps = ds.map((d) => d.steps[state.t]);
-      const max = state.cls != null ? absMax(ds.flatMap((d) => d.steps.map((s) => s.scores(state.cls) || []))) : 1;
-      ds.forEach((d, j) => {
-        const s = steps[j], pickable = (c) => !!s.scores(c);
-        if (state.cls != null && s.scores(state.cls)) sts[j].values(s.scores(state.cls), max); else sts[j].names(s);
-        sts[j].mark(new Set(state.hover >= 0 ? [state.hover] : []), 'is-hover');
-        const at = T > 0 ? `, ${a.labels[state.t]}` : '';
-        sides[j].replaceChildren(...(image ? [card('Image', list(d, imageRows(s, 3, [key]), { pick, active: state.cls, pickable }))] : []),
-          card(state.hover >= 0 ? `Cell at ${where(d, state.hover)}${at}` : `Cells${at}`, state.hover >= 0
-            ? list(d, s.top[state.hover].map(([c, v]) => ({ c, v })), { pick, active: state.cls, digits: 1, pickable })
-            : list(d, gridRows(s), { pick, active: state.cls, pickable })));
+    // where the two sides should go, and which side the pointer holds (null when not dragging)
+    function gelTargets() {
+      const minis = state.minis, w = minis[0].offsetWidth;
+      const l = minis[state.t].offsetLeft, r = l + w;
+      if (pointer == null) return [l, r, null];
+      const p = Math.max(minis[0].offsetLeft + w / 2, Math.min(minis.at(-1).offsetLeft + w / 2, pointer));
+      if (p >= (l + r) / 2) return [Math.max(l, p + w / 2 - 2 * w), p + w / 2, 'R'];
+      return [p - w / 2, Math.min(r, p - w / 2 + 2 * w), 'L'];
+    }
+
+    function drawGel() {
+      const w = state.minis[0].offsetWidth, length = edge.R.x - edge.L.x;
+      const stretch = Math.max(0, Math.min(1, (length - w) / w));
+      gel.style.transform = `translateX(${edge.L.x}px) scaleY(${1 - 0.12 * stretch})`;
+      gel.style.width = `${length}px`;
+    }
+
+    function stepGel() {
+      const [targetL, targetR, held] = gelTargets();
+      const moving = (edge.R.x + edge.L.x) / 2 < (targetL + targetR) / 2 ? 'R' : 'L';
+      const minX = state.minis[0].offsetLeft, maxX = state.minis.at(-1).offsetLeft + state.minis[0].offsetWidth;
+      let busy = false;
+      for (const [side, target] of [['L', targetL], ['R', targetR]]) {
+        const e = edge[side];
+        if (side === held) {
+          e.x = target;
+          e.v = 0;
+          continue;
+        }
+        e.v = (e.v + (target - e.x) * (side === moving ? 0.3 : 0.17)) * 0.62;
+        e.x = Math.max(minX, Math.min(maxX, e.x + e.v));
+        if (Math.abs(target - e.x) > 0.3 || Math.abs(e.v) > 0.3) busy = true;
+        else {
+          e.x = target;
+          e.v = 0;
+        }
+      }
+      drawGel();
+      frame = busy || dragging ? requestAnimationFrame(stepGel) : 0;
+    }
+
+    function moveGel() {
+      if (!state.minis.length) return;
+      if (!placed || calm.matches) {
+        [edge.L.x, edge.R.x] = gelTargets();
+        edge.L.v = edge.R.v = 0;
+        placed = true;
+        drawGel();
+      } else if (!frame) {
+        frame = requestAnimationFrame(stepGel);
+      }
+    }
+
+    function followPointer(e) {
+      pointer = e.clientX - film.getBoundingClientRect().left;
+      let nearest = 0;
+      state.minis.forEach((mini, t) => {
+        const near = state.minis[nearest];
+        if (Math.abs(mini.offsetLeft + mini.offsetWidth / 2 - pointer) < Math.abs(near.offsetLeft + near.offsetWidth / 2 - pointer)) nearest = t;
       });
-      if (film) film.update(state.t, a.labels[state.t]);
-    };
-    sts.forEach((st) => bindHover(st, (i) => { state.hover = i; render(); }));
-    sts[0].el.classList.add('gm-ia'); sts[1].el.classList.add('gm-ib');
-    app.replaceChildren(h('div', { class: `gm-pair${film ? ' has-film' : ''}` },
-      film ? h('div', { class: 'gm-strip' }, film.el) : null,
-      h('p', { class: 'gm-cap gm-ca', text: labels[0] }), h('p', { class: 'gm-cap gm-cb', text: labels[1] }),
-      sides[0], sts[0].el, sts[1].el, sides[1],
-      h('div', { class: 'gm-op' }, opacity(...sts))));
-    render();
-  };
+      if (nearest !== state.t) {
+        state.t = nearest;
+        render();
+      }
+      moveGel();
+    }
 
-  const seq = (t) => `color-mix(in srgb, var(--gmp-seq) ${Math.round(100 * Math.max(0, Math.min(1, t)))}%, var(--fig-cell))`;
-  const mean = (a) => sum(a) / a.length;
-  const typeset = (el) => {
-    const mj = window.MathJax;
-    if (mj?.typesetPromise) mj.typesetPromise([el]);
-    else if (document.readyState !== 'complete') window.addEventListener('load', () => typeset(el), { once: true });
-  };
-  const pipeline = (app, d, ch) => {
-    const s = d.steps[0];
-    const image5 = s.rank(5);
-    const zOf = (c) => s.scores(c);
-    const top1 = (c) => s.top1[c];
-    const front = image5[0];
-    const colour = (c) => (c === front ? PALETTE[0] : d.colour(c) === PALETTE[0] ? d.colour(front) : d.colour(c));
-    let bypass = false;
-    const toggle = h('button', { type: 'button', class: 'gmp-switch', role: 'switch', 'aria-checked': 'false', onclick: () => set(!bypass) },
-      h('span', { class: 'gmp-knob' }), h('span', { text: 'Bypass GAP' }));
-    const mapEl = () => { const cells = range(49).map(() => h('i')); return { el: h('div', { class: 'gmp-map gmp-slice' }, cells), cells }; };
-    const slices = ch.maps.map(() => mapEl());
-    const pooled = ch.maps.map(() => h('i', { class: 'gmp-ptile' }));
-    ch.maps.forEach((F, j) => {
-      const mx = Math.max(1e-9, ...F);
-      F.forEach((v, i) => { slices[j].cells[i].style.background = seq(v / mx); });
-      pooled[j].style.background = seq(mean(F) / mx);
-    });
-    const heat = image5.slice(0, 4);
-    const zmax = new Map(heat.map((c) => [c, Math.max(1e-9, ...zOf(c))]));
-    const layers = [null, ...heat].map((c) => {
-      const cells = range(49).map((i) => {
-        if (c != null) return h('span', { class: 'gmp-lc', style: `background:${seq(Math.max(0, zOf(c)[i]) / zmax.get(c))}` });
-        const dist = Math.hypot(i % 7 - 3, Math.floor(i / 7) - 3);
-        return h('span', { class: 'gmp-lc', style: `background:color-mix(in srgb, ${colour(top1(i))} 60%, transparent);--din:${i === 24 ? 0 : 330 + dist * 55}ms;--dout:${i === 24 ? 330 : (4.3 - dist) * 55}ms` });
+    if (film) {
+      film.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        film.setPointerCapture(e.pointerId);
+        followPointer(e);
       });
-      const tile = h('span', { class: 'gmp-tile', style: `background:${c == null ? `color-mix(in srgb, ${colour(front)} 60%, transparent)` : seq(Math.max(0, s.image(c)) / zmax.get(c))}` });
-      const names = c == null ? h('div', { class: 'gmp-lgrid gmp-names' }, range(49).map((i) => h('span', { class: 'gm-lab', text: d.name(top1(i)) }))) : null;
-      return h('div', { class: `gmp-layer${c == null ? ' is-front' : ''}` }, c == null ? h('img', { class: 'gm-img', alt: '', src: d.image, decoding: 'async' }) : null, h('div', { class: 'gmp-lgrid' }, cells), names, tile);
+      film.addEventListener('pointermove', (e) => { if (dragging) followPointer(e); });
+      for (const type of ['pointerup', 'pointercancel']) {
+        film.addEventListener(type, () => {
+          if (!dragging) return;
+          dragging = false;
+          pointer = null;
+          moveGel();
+        });
+      }
+      film.addEventListener('keydown', (e) => {
+        const T = state.minis.length - 1;
+        const next = { ArrowLeft: state.t - 1, ArrowDown: state.t - 1, ArrowRight: state.t + 1, ArrowUp: state.t + 1, Home: 0, End: T }[e.key];
+        if (next == null) return;
+        e.preventDefault();
+        const t = Math.max(0, Math.min(T, next));
+        if (t === state.t) return;
+        state.t = t;
+        render();
+      });
+      new ResizeObserver(() => {
+        placed = false;
+        moveGel();
+      }).observe(film);
+    }
+
+    stages.forEach((stage) => stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hoverCell(-1); }));
+    if (clear) clear.addEventListener('click', () => {
+      state.picked.clear();
+      render();
     });
-    const one = h('span', { class: 'gmp-one' }, h('strong', { text: d.name(front) }), h('span', { text: fmt(s.image(front)) }));
-    const outShape = h('small', { class: 'gmp-shape' }), headShape = h('small', { class: 'gmp-shape' });
-    const arrow = (cls = '') => h('span', { class: `gmp-arrow ${cls}`, 'aria-hidden': 'true' });
-    const block = (cls, title, sub) => h('div', { class: `gmp-block ${cls}` }, h('strong', { text: title }), sub);
-    const pipe = h('div', { class: 'gmp-pipe' },
-      h('div', { class: 'gmp-node' }, h('img', { class: 'gmp-in', alt: '', src: d.image, decoding: 'async' }), h('small', { class: 'gmp-shape', text: 'image · 3 × 224 × 224' })),
-      arrow(),
-      h('div', { class: 'gmp-node' }, block('gmp-enc', 'Encoder', h('span', { text: d.model })), h('small', { class: 'gmp-shape' })),
-      arrow(),
-      h('div', { class: 'gmp-node' }, h('div', { class: 'gmp-stack' }, slices.map((x) => x.el)), h('small', { class: 'gmp-shape', text: 'features · 2048 × 7 × 7' })),
-      arrow(),
-      h('div', { class: 'gmp-node gmp-skip' }, block('gmp-gap', 'GAP', h('span', { class: 'gmp-math', text: '$\\displaystyle \\bar h = \\frac{1}{49}\\sum_{i=1}^{49} h_i$' })), h('small', { class: 'gmp-shape' })),
-      arrow('gmp-skip'),
-      h('div', { class: 'gmp-node gmp-skip' }, h('div', { class: 'gmp-pstack' }, pooled), h('small', { class: 'gmp-shape', text: 'pooled\n2048 × 1 × 1' })),
-      arrow('gmp-skip'),
-      h('div', { class: 'gmp-node' }, block('gmp-head', 'Linear head', h('span', { text: 'W · h + b' })), headShape),
-      arrow(),
-      h('div', { class: 'gmp-node gmp-n-out' }, h('div', { class: 'gmp-ostack' }, layers, one), outShape));
-    app.replaceChildren(h('div', { class: 'gmp-controls' }, toggle), pipe);
-    typeset(pipe);
-    const D = 600, EASE = 'cubic-bezier(.4, 0, .2, 1)';
-    const parts = [...pipe.children].flatMap((el) => (el.classList.contains('gmp-node') && !el.classList.contains('gmp-skip') ? [...el.children] : [el]));
-    let anims = [];
-    const apply = () => {
+    opacity.addEventListener('input', () => {
+      opacityValue.value = `${opacity.value}%`;
+      root.style.setProperty('--gm-alpha', opacity.value / 100);
+    });
+    if (model) model.addEventListener('change', show);
+    // the image dock (figure-gallery.js) marks the chosen image with aria-selected
+    if (tabs.length) {
+      new MutationObserver(() => {
+        const tab = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
+        if (!tab || tab.dataset.item === state.item) return;
+        state.item = tab.dataset.item;
+        show();
+      }).observe(root.querySelector('[role=tablist]'), { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
+    }
+    state.item = root.dataset.item;
+    show();
+  }
+
+  // The pipeline figure: colours the feature maps, the pooled vector and the output layers from the data, and animates
+  // the switch that bypasses GAP. Elements marked data-flip glide from their old place to their new one (FLIP).
+  function mountPipeline(root) {
+    const pipe = root.querySelector('[data-part=pipe]');
+    const toggle = root.querySelector('[data-part=bypass]');
+    const flips = [...pipe.querySelectorAll('[data-flip]')];
+    const file = `${root.dataset.base}${root.dataset.model}/${root.dataset.item}`;
+
+    Promise.all([
+      loadReadout(`${file}.json`),
+      fetch(`${file}_channels.json`).then((r) => {
+        if (!r.ok) throw new Error(`${r.status} ${file}_channels.json`);
+        return r.json();
+      }),
+    ]).then(([d, channels]) => {
+      const s = d.steps[0];
+      // the image's top class takes the first palette colour, swapping with the class that had it
+      const front = s.order[0];
+      const colours = classColours([d]);
+      const old = colours.get(front);
+      for (const [c, colour] of colours) if (colour === PALETTE[0]) colours.set(c, old);
+      colours.set(front, PALETTE[0]);
+
+      // six feature maps and their means; --v is a value over its map's maximum, which the stylesheet turns into a colour
+      const pooled = root.querySelectorAll('[data-part=pooled]');
+      root.querySelectorAll('[data-part=slice]').forEach((slice, j) => {
+        const map = channels.maps[j], max = Math.max(1e-9, ...map);
+        [...slice.children].forEach((cell, i) => cell.style.setProperty('--v', map[i] / max));
+        pooled[j].style.setProperty('--v', map.reduce((a, b) => a + b, 0) / map.length / max);
+      });
+
+      // the output: in front each cell's top class, growing out from the centre cell; behind it the score maps of the
+      // image's top four classes
+      root.querySelectorAll('[data-part=layer]').forEach((layer, l) => {
+        const cells = [...layer.querySelector('[data-part=layer-cells]').children];
+        const tile = layer.querySelector('[data-part=layer-tile]');
+        if (l === 0) {
+          cells.forEach((cell, i) => {
+            const distance = Math.hypot(i % 7 - 3, Math.floor(i / 7) - 3);
+            cell.style.setProperty('--c', colours.get(s.top1[i]) ?? OTHER_COLOUR);
+            cell.style.setProperty('--din', `${i === 24 ? 0 : 330 + distance * 55}ms`);
+            cell.style.setProperty('--dout', `${i === 24 ? 330 : (4.3 - distance) * 55}ms`);
+          });
+          tile.style.setProperty('--c', PALETTE[0]);
+        } else {
+          const c = s.order[l - 1], z = s.Z[s.k.get(c)], max = Math.max(1e-9, ...z);
+          cells.forEach((cell, i) => cell.style.setProperty('--v', z[i] / max));
+          tile.style.setProperty('--v', s.logit[s.k.get(c)] / max);
+        }
+      });
+      root.querySelectorAll('[data-part=name]').forEach((name, i) => { name.textContent = d.names[s.top1[i]]; });
+      root.querySelector('[data-part=answer]').textContent = d.names[front];
+      root.querySelector('[data-part=answer-value]').textContent = s.logit[s.k.get(front)].toFixed(2).replace('-', '−');
+    }).catch((err) => {
+      root.querySelector('[data-part=error]').hidden = false;
+      console.error(err);
+    });
+
+    let bypass = false, animations = [];
+    toggle.addEventListener('click', () => {
+      animations.forEach((a) => a.finish());
+      const before = flips.map((el) => el.getBoundingClientRect());
+      bypass = !bypass;
+      // what disappears keeps its width while it shrinks, so it does not squeeze its content
+      flips.forEach((el, k) => { if (el.hasAttribute('data-skip')) el.style.width = bypass ? `${before[k].width}px` : ''; });
+      toggle.setAttribute('aria-checked', String(bypass));
       pipe.classList.toggle('is-bypass', bypass);
-      headShape.textContent = bypass ? 'applied to every cell' : '';
-      outShape.textContent = bypass ? 'dense readout · 1000 × 7 × 7; front: each cell’s top class, behind: score maps' : 'logits · 1000 × 1 × 1, one answer for the whole picture';
-    };
-    const set = (on) => {
-      anims.forEach((a) => a.finish()); anims = [];
-      const first = parts.map((el) => el.getBoundingClientRect());
-      parts.forEach((el, k) => { if (el.classList.contains('gmp-skip')) el.style.width = on ? `${first[k].width}px` : ''; });
-      bypass = on;
-      toggle.setAttribute('aria-checked', String(on));
-      apply();
       if (calm.matches) return;
-      parts.forEach((el, k) => {
-        const f = first[k], l = el.getBoundingClientRect();
+      animations = [];
+      flips.forEach((el, k) => {
+        const f = before[k], l = el.getBoundingClientRect();
         if (!l.width || !l.height) return;
         const dx = f.left + f.width / 2 - l.left - l.width / 2, dy = f.top + f.height / 2 - l.top - l.height / 2;
-        const scale = el.classList.contains('gmp-arrow') ? `${f.width / l.width}, 1` : el.classList.contains('gmp-shape') ? '1' : `${f.height / l.height}`;
+        const how = el.dataset.flip;
+        const scale = how === 'stretch' ? `${f.width / l.width}, 1` : how === 'move' ? '1' : `${f.height / l.height}`;
         const from = { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, to = { transform: 'none' };
-        if (el.classList.contains('gmp-skip')) {
-          const small = el.classList.contains('gmp-arrow') ? '.3, 1' : '.3';
-          if (on) Object.assign(to, { transform: `scale(${small})`, opacity: 0 }), from.opacity = 1;
-          else Object.assign(from, { transform: `translate(${dx}px, ${dy}px) scale(${small})`, opacity: 0 }), to.opacity = 1;
+        if (el.hasAttribute('data-skip')) {
+          const small = how === 'stretch' ? '.3, 1' : '.3';
+          if (bypass) {
+            from.opacity = 1;
+            to.transform = `scale(${small})`;
+            to.opacity = 0;
+          } else {
+            from.transform = `translate(${dx}px, ${dy}px) scale(${small})`;
+            from.opacity = 0;
+            to.opacity = 1;
+          }
         }
-        anims.push(el.animate([from, to], { duration: D, easing: EASE }));
+        animations.push(el.animate([from, to], { duration: 600, easing: 'cubic-bezier(.4, 0, .2, 1)' }));
       });
-    };
-    apply();
-  };
+    });
+  }
 
-  const MODELS = 'resnet50:ResNet-50;convnext:ConvNeXt-B;swin:Swin-B;maxvit:MaxViT-B;vitm:ViT-M/16 GAP';
-
-  const mount = (root) => {
-    const app = root.querySelector('[data-gm-app]');
-    const kind = root.dataset.gm || 'readout';
-    const base = root.dataset.base;
-    const thumbs = [...root.querySelectorAll('.fg-thumb')];
-    const models = (root.dataset.models || MODELS).split(';').map((m) => m.split(':'));
-    const state = { model: models[0][0], item: null };
-    const show = async () => {
-      const file = (n) => load(base, `${state.model}/${n}`);
-      try {
-        app.classList.add('is-loading');
-        if (kind === 'pair') pair(app, await Promise.all(state.item.split('|').map(file)), (root.dataset.labels || 'Before|After').split('|'),
-          { image: root.dataset.image !== 'off', names: root.dataset.names !== 'off' });
-        else if (kind === 'attack') attack(app, await file(state.item));
-        else if (kind === 'pipeline') {
-          const ch = await fetch(`${base}${state.model}/${state.item}_channels.json`).then((r) => { if (!r.ok) throw new Error(r.url); return r.json(); });
-          pipeline(app, await file(state.item), ch);
-        }
-        else readout(app, await file(state.item));
-      } catch (err) {
-        app.replaceChildren(h('p', { class: 'fg-note', text: 'This figure could not load its data.' }));
-        console.error(err);
-      } finally { app.classList.remove('is-loading'); }
-    };
-    const select = h('select', { 'aria-label': 'Model', onchange: () => { state.model = select.value; show(); } },
-      models.map(([k, label]) => h('option', { value: k, text: label })));
-    if (models.length > 1) app.before(h('label', { class: 'gm-model' }, h('span', { text: 'Model' }), select));
-    if (thumbs.length) {
-      new MutationObserver(() => {
-        const on = thumbs.find((t) => t.getAttribute('aria-selected') === 'true');
-        if (on && on.dataset.item !== state.item) { state.item = on.dataset.item; show(); }
-      }).observe(root.querySelector('.fg-dock'), { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
-      state.item = (thumbs.find((t) => t.dataset.selected === 'true') || thumbs[0]).dataset.item;
-    } else state.item = root.dataset.item;
-    show();
-  };
-
-  const init = () => document.querySelectorAll('figure[data-gm]').forEach((root) => {
-    if (root.dataset.gmReady) return;
-    root.dataset.gmReady = 'true';
-    mount(root);
+  document.querySelectorAll('figure[data-gm]').forEach((root) => {
+    if (root.dataset.gm === 'pipeline') mountPipeline(root);
+    else mountReadout(root);
   });
-  window.GapMil = { init };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
 })();
