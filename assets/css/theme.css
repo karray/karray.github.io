@@ -13,7 +13,7 @@
 :root[data-text="135"] { font-size: 135%; --text-scale: 1.35; }
 :root[data-text="150"] { font-size: 150%; --text-scale: 1.5; }
 :root[data-theme="dark"] {
-  --bg: #26211d; --surface: #2e2823; --ink: #d6cdbf; --muted: #a39a8c; --line: #40372f; --accent: #de885a; --head: #2c2621;
+  --bg: #221e1a; --surface: #2a2520; --ink: #ddd4c6; --muted: #bfb9af; --line: #3c342c; --accent: #e08a5c; --head: #28231e;
   color-scheme: dark;
 }
 
@@ -60,7 +60,7 @@ table th, table tr:nth-child(even) { background: var(--surface); }
 .svg-icon { fill: currentColor; }
 :root[data-theme="dark"] .post-content img:not(.fig img) { filter: brightness(.9); }
 
-:root[data-theme="dark"] .alert-success { background: #2c3527; border-color: #3c5536; color: #9cc79a; }
-:root[data-theme="dark"] .alert-info { background: #28353a; border-color: #37525c; color: #8fc3d8; }
-:root[data-theme="dark"] .alert-warning { background: #3b3220; border-color: #5a4d2d; color: #d9bd7e; }
-:root[data-theme="dark"] .alert-danger { background: #3c2624; border-color: #5f3633; color: #e09b98; }
+:root[data-theme="dark"] .alert-success { background: #283224; border-color: #385233; color: #9cc79a; }
+:root[data-theme="dark"] .alert-info { background: #243237; border-color: #334f59; color: #8fc3d8; }
+:root[data-theme="dark"] .alert-warning { background: #372f1d; border-color: #564a2a; color: #d9bd7e; }
+:root[data-theme="dark"] .alert-danger { background: #382321; border-color: #5b3330; color: #e09b98; }

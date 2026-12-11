@@ -50,12 +50,12 @@
 }
 
 :root[data-theme="dark"] {
-  --fig-raised: #37302a;
+  --fig-raised: #332d27;
   --fig-accent: #6cb8a9;
-  --fig-control: #6c6155;
-  --fig-track: #40372f;
-  --fig-hover: #3c342e;
-  --fig-cell: #37302a;
+  --fig-control: #685e52;
+  --fig-track: #3c342c;
+  --fig-hover: #38312b;
+  --fig-cell: #332d27;
   --fig-shadow: 0 0 0;
 }
 
@@ -93,7 +93,7 @@
   padding-top: .9rem;
   border-top: 1px solid var(--fig-line);
   color: var(--fig-muted);
-  font-size: .82rem;
+  font-size: .875rem;
   line-height: 1.6;
   text-align: left;
 }
