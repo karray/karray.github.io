@@ -82,7 +82,7 @@ Removing the fish cleanly from the angler's hands leaves 44 of 49 cells in Swin-
 
 Standard adversarial evaluations check whether a tiny perturbation fools the global prediction [<a href="#madry2018towards" data-ref="madry2018towards">Madry et al.</a>], leaving the spatial mechanics hidden. Scrub through the twenty Projected Gradient Descent (PGD) steps in {% include fig-ref.html id="fig-attack" %}, which push ResNet-50's prediction on a German shepherd and a cat from *German shepherd* toward *sombrero*. The attack does not shift the entire image uniformly. It gradually corrupts local votes, and at step 6 just 6 of 49 cells shout loudly enough for *sombrero* to tip the pooled average. By step 20, 35 of 49 cells have flipped.
 
-{% include posts/gap-mil-readout.html id="fig-attack" variant="attack" items="dog_and_cat_pgd:Dog and cat" caption="A targeted attack towards <em>sombrero</em>, twenty steps of projected gradient descent. Drag along the strip of small grids to move through the steps; red marks cells voting <em>sombrero</em>." %}
+{% include posts/gap-mil-readout.html id="fig-attack" variant="attack" wide=true items="dog_and_cat_pgd:Dog and cat" caption="A targeted attack towards <em>sombrero</em>, twenty steps of projected gradient descent. Drag along the strip of small grids to move through the steps; red marks cells voting <em>sombrero</em>." %}
 
 
 ## Classifiers are implicit MIL

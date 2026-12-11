@@ -1,10 +1,10 @@
-.gm { --gm-alpha: .55; }
+.gm { --gm-alpha: .55; --gm-text: min(var(--col, 720px), calc(var(--page-width, 100vw) - 2 * var(--pad, 32px)), 100% - 1.5rem); --gm-half: calc((var(--gm-text) - .75rem) / 2); }
 .gm .is-loading { opacity: .6; transition: opacity .2s; }
 
-.gm-3col, .gm-att { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 11rem); grid-template-areas: "left img right" ". op ."; column-gap: .75rem; row-gap: .5rem; align-items: start; }
-.gm-att { grid-template-areas: "strip strip strip" "left img right" ". op ."; }
+.gm-3col, .gm-att { display: grid; grid-template-columns: minmax(0, 1fr) var(--gm-text) minmax(0, 1fr); grid-template-areas: "left img right" ". op ."; column-gap: .75rem; row-gap: .5rem; align-items: start; }
+.gm-att { grid-template-areas: ". strip ." "left img right" ". op ."; }
+.gm:not(.wide) :is(.gm-3col, .gm-att) { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 11rem); }
 .gm-pair {
-  --gm-half: calc((min(var(--col, 720px), calc(var(--page-width, 100vw) - 2 * var(--pad, 32px)), 100%) - .75rem) / 2);
   display: grid; grid-template-columns: minmax(0, 1fr) var(--gm-half) var(--gm-half) minmax(0, 1fr);
   grid-template-areas: ". ca cb ." "left a b right" ". op op ."; column-gap: .75rem; row-gap: .5rem; align-items: start;
 }
@@ -20,20 +20,13 @@
 :is(.gm-left, .gm-right) > .fig-card:last-child > .fig-scores { flex: 1; min-height: 0; max-height: none; }
 .gm-clear { align-self: center; margin-top: .4rem; }
 @media (max-width: 1100px) {
+  .gm :is(.gm-3col, .gm-att) { grid-template-columns: minmax(0, 1fr) var(--gm-half) var(--gm-half) minmax(0, 1fr); }
+  .gm .gm-3col { grid-template-areas: ". img img ." ". op op ." ". left right ."; }
+  .gm .gm-att { grid-template-areas: ". strip strip ." ". img img ." ". op op ." ". left right ."; }
   .gm .gm-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "ca cb" "a b" "op op" "left right"; }
   .gm .gm-pair.has-film { grid-template-areas: "strip strip" "ca cb" "a b" "op op" "left right"; }
-}
-@media (max-width: 700px) {
-  .gm .gm-3col { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "img img" "op op" "left right"; }
-  .gm .gm-att { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "strip strip" "img img" "op op" "left right"; }
-}
-@media (max-width: 1100px) {
-  .gm .gm-pair > :is(.gm-left, .gm-right) { height: auto; min-height: 0; }
-  .gm .gm-pair > :is(.gm-left, .gm-right) > .fig-card:last-child > .fig-scores { flex: none; height: 13rem; }
-}
-@media (max-width: 700px) {
-  .gm :is(.gm-3col, .gm-att) > :is(.gm-left, .gm-right) { height: auto; min-height: 0; }
-  .gm :is(.gm-3col, .gm-att) > :is(.gm-left, .gm-right) > .fig-card:last-child > .fig-scores { flex: none; height: 13rem; }
+  .gm :is(.gm-3col, .gm-att, .gm-pair) > :is(.gm-left, .gm-right) { height: auto; min-height: 0; }
+  .gm :is(.gm-3col, .gm-att, .gm-pair) > :is(.gm-left, .gm-right) > .fig-card:last-child > .fig-scores { flex: none; height: 13rem; }
 }
 @media (max-width: 560px) {
   .gm .gm-3col { grid-template-columns: minmax(0, 1fr); grid-template-areas: "img" "op" "left" "right"; }
