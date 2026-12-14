@@ -1,49 +1,49 @@
 {
   "start": "2022-07-04T22:00:00Z",
-  "end": "2026-12-05T22:59:59Z",
-  "total": "94d 0h 55m",
+  "end": "2026-12-12T22:59:59Z",
+  "total": "94d 12h 47m",
   "languages": [
     {
       "name": "Python",
-      "time": "49d 7h 10m",
+      "time": "49d 8h 1m",
       "bar": "█████████████▒░░░░░░░░░░░",
-      "percent": "52.42%"
+      "percent": "52.19%"
     },
     {
       "name": "TeX",
       "time": "11d 16h 40m",
       "bar": "███▒░░░░░░░░░░░░░░░░░░░░░",
-      "percent": "12.44%"
+      "percent": "12.37%"
     },
     {
       "name": "HTML",
-      "time": "3d 9h 56m",
+      "time": "3d 10h 8m",
       "bar": "▓░░░░░░░░░░░░░░░░░░░░░░░░",
-      "percent": "03.63%"
+      "percent": "03.62%"
+    },
+    {
+      "name": "JavaScript",
+      "time": "2d 0h 8m",
+      "bar": "▓░░░░░░░░░░░░░░░░░░░░░░░░",
+      "percent": "02.12%"
     },
     {
       "name": "TypeScript",
       "time": "2d 0h 4m",
       "bar": "▓░░░░░░░░░░░░░░░░░░░░░░░░",
-      "percent": "02.13%"
-    },
-    {
-      "name": "JavaScript",
-      "time": "1d 23h 58m",
-      "bar": "▓░░░░░░░░░░░░░░░░░░░░░░░░",
-      "percent": "02.13%"
+      "percent": "02.12%"
     },
     {
       "name": "Dart",
       "time": "1d 22h 2m",
       "bar": "▓░░░░░░░░░░░░░░░░░░░░░░░░",
-      "percent": "02.04%"
+      "percent": "02.03%"
     },
     {
       "name": "Other",
-      "time": "23d 17h 3m",
+      "time": "24d 3h 43m",
       "bar": "██████▒░░░░░░░░░░░░░░░░░░",
-      "percent": "25.21%"
+      "percent": "25.55%"
     }
   ]
 }
