@@ -16,10 +16,10 @@
       <p class="lm-kicker"><span class="lm-num">1</span><b>Training</b></p>
       {%- if background %}
       <div class="lm-modes">
-        {% include fig/segmented.html label="Training labels" options="never:Class only;label:As a label;empty:Empty pictures" selected="empty" part="mode" %}
-        <p class="lm-sub" data-mode-help="never" hidden>A background class, but no picture is labelled with it.</p>
-        <p class="lm-sub" data-mode-help="label" hidden>Background is in every picture, so it is sometimes the label.</p>
-        <p class="lm-sub" data-mode-help="empty">One picture in ten is empty and labelled background.</p>
+        {% include fig/segmented.html label="Training labels" options="never:Class only;label:As a label;empty:Empty images" selected="empty" part="mode" %}
+        <p class="lm-sub" data-mode-help="never" hidden>A background class, but no image is labelled with it.</p>
+        <p class="lm-sub" data-mode-help="label" hidden>Background appears in every image and is sometimes drawn as the label.</p>
+        <p class="lm-sub" data-mode-help="empty">One image in ten is empty and labelled background.</p>
       </div>
       {%- endif %}
       <div class="lm-bar">
@@ -28,25 +28,25 @@
         <span class="lm-epoch" data-part="epoch"></span>
         <button type="button" class="fig-link" data-part="reset">Reset</button>
       </div>
-      <p class="lm-sub">A training batch: 8 of its 16 pictures</p>
+      <p class="lm-sub">A training batch: 8 of its 16 images</p>
       <div class="lm-gallery">
         {%- for _i in (1..8) %}
         <figure class="lm-shot"><canvas class="lm-thumb" role="img" data-part="thumb"></canvas><span class="lm-tag" data-part="tag"></span></figure>
         {%- endfor %}
       </div>
       <div class="lm-stats">
-        <div class="lm-stat"><strong class="lm-big lm-right" data-part="shapes-right"></strong><span>of shapes named right</span></div>
+        <div class="lm-stat"><strong class="lm-big lm-right" data-part="shapes-right"></strong><span>of shape cells correct</span></div>
         {%- if background %}
-        <div class="lm-stat lm-stat-bg"><strong class="lm-big" data-part="second-right"></strong><span>of empty cells right</span></div>
+        <div class="lm-stat lm-stat-bg"><strong class="lm-big" data-part="second-right"></strong><span>of empty cells correct</span></div>
         {%- else %}
-        <div class="lm-stat"><strong class="lm-big" data-part="second-right"></strong><span>images right (max <span data-part="ceiling"></span>)</span></div>
+        <div class="lm-stat"><strong class="lm-big" data-part="second-right"></strong><span>of images correct (max <span data-part="ceiling"></span>)</span></div>
         {%- endif %}
       </div>
       <div class="lm-chartbox" data-part="chart-box"><svg class="lm-chart" role="img" aria-label="Accuracy during training" data-part="chart"></svg></div>
     </section>
     <section class="lm-c-card">
-      <p class="lm-kicker"><span class="lm-num">2</span><b>Prediction</b><span class="lm-kicker-extra"><button type="button" class="fig-link" data-part="another">Another test picture</button></span></p>
-      <canvas class="lm-test" role="img" aria-label="A test picture: each shape cell names its shape" data-part="test"></canvas>
+      <p class="lm-kicker"><span class="lm-num">2</span><b>Prediction</b><span class="lm-kicker-extra"><button type="button" class="fig-link" data-part="another">Another test image</button></span></p>
+      <canvas class="lm-test" role="img" aria-label="A test image: each shape cell shows its predicted shape" data-part="test"></canvas>
       <div class="lm-c-lists">
         <section class="fig-card"><p class="fig-card-title">Image</p><ol class="fig-scores" data-part="image-list"></ol></section>
         <section class="fig-card"><p class="fig-card-title" data-part="cell-title">A cell</p><p class="lm-hint" data-part="cell-hint">Hover or tap a cell to see its six highest scores.</p><ol class="fig-scores" data-part="cell-list" hidden></ol></section>

@@ -64,7 +64,7 @@
           {%- endfor %}
           <span class="gmp-one"><strong data-part="answer"></strong><span data-part="answer-value"></span></span>
         </div>
-        <small class="gmp-shape" data-flip="move"><span class="gmp-if-gap">logits · 1000 × 1 × 1, one answer for the whole picture</span><span class="gmp-if-bypass">dense readout · 1000 × 7 × 7; front: each cell’s top class, behind: score maps</span></small>
+        <small class="gmp-shape" data-flip="move"><span class="gmp-if-gap">logits · 1000 × 1 × 1, one answer for the whole image</span><span class="gmp-if-bypass">dense readout · 1000 × 7 × 7, top class of every cell in front, score maps behind</span></small>
       </div>
     </div>
   </div>

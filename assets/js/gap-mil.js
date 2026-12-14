@@ -237,7 +237,7 @@
           });
           film.replaceChildren(gel, ...state.minis);
           film.setAttribute('aria-valuemax', T);
-          filmNote.textContent = `Red cells vote ${first.names[first.target]}.`;
+          filmNote.textContent = `Red cells predict ${first.names[first.target]}.`;
           placed = false;
         }
         render();

@@ -260,7 +260,7 @@
       thumbs.forEach((canvas, j) => {
         const bag = state.batch[j % state.batch.length];
         tags[j].textContent = NAMES[bag.label];
-        canvas.setAttribute('aria-label', `A training picture labelled ${NAMES[bag.label]}`);
+        canvas.setAttribute('aria-label', `A training image labelled ${NAMES[bag.label]}`);
         const [ctx, W] = prepareCanvas(canvas), c = W / G, style = getComputedStyle(canvas);
         ctx.fillStyle = style.getPropertyValue('--lm-img-bg');
         ctx.fillRect(0, 0, W, W);
