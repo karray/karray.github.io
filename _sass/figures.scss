@@ -310,6 +310,14 @@ button.fig-score:disabled { cursor: default; opacity: 1; color: inherit; border-
   font-variant-numeric: tabular-nums;
 }
 
+.fig-score-rank {
+  margin-right: .35em;
+  color: var(--fig-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fig-score-rank:empty { display: none; }
+
 .fig-score-bar {
   display: block;
   grid-column: 1 / -1;

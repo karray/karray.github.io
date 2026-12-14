@@ -96,7 +96,7 @@
           const classes = s.order.slice(0, kind === 'pair' ? 3 : 9);
           for (const c of [d.start, state.key]) if (c != null && !classes.includes(c) && s.k.has(c)) classes.push(c);
           imageTitles[j].textContent = kind === 'attack' ? `Image, step ${t}` : 'Image';
-          fillList(imageLists[j], classes.map((c) => ({ c, v: s.logit[s.k.get(c)] })), d, s, 2);
+          fillList(imageLists[j], classes.map((c) => ({ c, v: s.logit[s.k.get(c)], rank: s.rank?.[s.k.get(c)] })), d, s, 2);
         }
 
         let title, rows;
@@ -131,6 +131,7 @@
         const li = rowTemplate.content.firstElementChild.cloneNode(true);
         const row = li.firstElementChild, fill = li.querySelector('[data-part=fill]');
         li.querySelector('[data-part=name]').textContent = d.names[r.c] ?? r.c;
+        li.querySelector('[data-part=rank]').textContent = r.rank != null ? `${r.rank}.` : '';
         li.querySelector('[data-part=value]').textContent = r.n != null ? `×${r.n}` : r.v.toFixed(digits).replace('-', '−');
         fill.style.width = `${Math.abs(r.v) / max * 100}%`;
         fill.style.background = state.colours.get(r.c) ?? OTHER_COLOUR;
