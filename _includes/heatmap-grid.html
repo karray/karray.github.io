@@ -4,7 +4,7 @@
 {%- assign kicker = include.kicker | default: g.kicker -%}
 {%- assign caption = include.caption | default: g.caption -%}
 {%- assign help = include.help | default: g.help -%}
-{%- assign opacity = g.opacity | default: 100 -%}
+{%- assign opacity = include.opacity | default: g.opacity | default: 100 -%}
 {%- assign style = include.style | default: g.style -%}
 {%- unless heatmap_grid_assets -%}
 <link rel="stylesheet" href="{{ '/assets/css/heatmap-grid.css' | relative_url }}">
