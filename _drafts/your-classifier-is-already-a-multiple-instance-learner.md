@@ -5,6 +5,11 @@ description: "Why standard image classifiers already recognise multiple objects 
 styles:
   - /assets/css/gap-mil.css
 tags: XAI, Image Classification, Multiple-Instance Learning, CAM, CNN, ViT
+image:
+  path: /assets/img/posts/gap-mil/preview.jpg
+  width: 1200
+  height: 630
+  alt: A photo of a cat and a dog at a window passes through a ResNet-50 encoder, and its features branch two ways. Through GAP and the linear head they give a single answer, sliding door. Sent straight to the linear head they give a class for every cell of a 7 by 7 grid.
 ---
 
 We keep treating standard image classifiers as single-output models, leaving their built-in spatial capabilities untapped. Bypassing global average pooling in a pretrained classifier turns a single global prediction into a map of local class scores for free. Anyone working with vision models can use this spatial map right away to audit model failures and examine how networks handle unlabelled background. This post shows why the maths works and how to extract these maps from convolutional networks and vision transformers, revealing their differences under the hood.
@@ -53,7 +58,7 @@ Some models apply a layer normalisation between pooling and the linear layer, as
 
 You can try it yourself in a [live demo]({{ '/demos/lafam/?mode=imagenet_classes' | relative_url }}).
 
-That equivalence reveals how standard classifiers learn from complex scenes. During training, the network implicitly scores every cell across the spatial grid, yet the dataset provides only a single image-level label for the whole input. In machine learning, training on an unlabelled collection of items with a single class label is known as multiple-instance learning (MIL). Each image acts as a bag, and the feature vectors in its grid serve as individual instances that remain unlabelled throughout training.
+This equivalence reveals how standard classifiers learn from complex scenes. During training, the network implicitly scores every cell across the spatial grid, yet the dataset provides only a single image-level label for the whole input. In machine learning, training on an unlabelled collection of items with a single class label is known as multiple-instance learning (MIL). Each image acts as a bag, and the feature vectors in its grid serve as individual instances that remain unlabelled throughout training.
 
 {% include alert.html type='info' title='Note' message='Strictly independent instances are only a working approximation here, since overlapping convolutional receptive fields and transformer self-attention share context across neighbouring regions, as we will see later. Still, the linear equivalence holds exactly, meaning every GAP classifier with a linear head already functions as a mean-aggregation MIL model.' %}
 
