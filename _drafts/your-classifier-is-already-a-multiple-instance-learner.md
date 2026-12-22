@@ -56,7 +56,7 @@ Some models apply a layer normalisation between pooling and the linear layer, as
 
 Throughout this post, we compare five pretrained ImageNet classifiers spanning convolutional and transformer designs: ResNet-50, ConvNeXt-B, Swin-B, MaxViT-B, and ViT-M/16 GAP.
 
-{% include posts/gap-mil-readout.html wide=true id="fig-readout" variant="readout" items="pets_indoors:Pets indoors;six_objects:Six objects;two_dogs:Two dogs;dog_and_cat:Dog and cat;bus_and_taxi:Bus and taxi;tench:Tench;bearskin:Bearskin;dumbbell:Dumbbell;elephant:Elephant;goldfinch:Goldfinch;snail:Snail" caption="Dense readout. Each cell shows the class with the highest score from the linear head for its feature vector. Pick a class in either list to see its score at every position. Their average is the image score. Hover or tap positions to read their top five." %}
+{% include posts/gap-mil-readout.html wide=true id="fig-readout" variant="readout" items="pets_indoors:Pets indoors;six_objects:Six objects;two_dogs:Two dogs;dog_and_cat:Dog and cat;bus_and_taxi:Bus and taxi;tench:Tench;bearskin:Bearskin;dumbbell:Dumbbell;elephant:Elephant;goldfinch:Goldfinch;snail:Snail" caption="Dense readout. Each cell shows the class with the highest score from the linear head for its feature vector. Pick a class in either list to see its score at every cell. Their average is the image score. Hover or tap cells to read their top five." %}
 
 You can try it yourself in a [live demo]({{ '/demos/lafam/?mode=imagenet_classes' | relative_url }}).
 
