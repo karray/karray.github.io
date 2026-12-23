@@ -5,6 +5,7 @@ date: 2026-10-31 17:59:00 +0100
 styles:
   - /assets/css/posts/label-free-lrp.css
 tags: XAI, LRP, CNN, ViT, Self-Supervised Learning
+notebook: https://github.com/karray/deep-unboxing/blob/main/02_label_free_lrp.ipynb
 description: When LRP encounters a layer without a rule, it silently falls back to the gradient, turning heatmaps into noise or producing convincing pictures backed by impossible numbers.
 image:
   path: /assets/img/posts/label-free-lrp/preview.jpg
@@ -14,12 +15,9 @@ image:
 ---
 
 
-Image classifiers do not always look where we expect. One well-known model recognised horses by a photographer's copyright tag in the corner of the frame, and only a map of the pixels it relied on revealed the shortcut. Layer-wise relevance propagation (LRP) is a classic way to draw such maps. On modern vision models, however, it can fail without warning, producing either noise or maps that look plausible while carrying the wrong amounts.
+Image classifiers do not always look where we expect. One well-known model recognised horses by a photographer's copyright tag in the corner of the frame, and only a map of the pixels it relied on revealed the shortcut. Layer-wise relevance propagation (LRP) is a classic way to draw such maps. On modern vision models, however, it can fail without warning, producing either noise or maps that look plausible while carrying the wrong amounts. This post shows why and fills in the missing rules.
 
 <!--more-->
-
-This post shows why and fills in the missing rules, which come with a [companion notebook](https://github.com/karray/deep-unboxing/blob/main/02_label_free_lrp.ipynb).
-
 
 ## What is relevance?
 
