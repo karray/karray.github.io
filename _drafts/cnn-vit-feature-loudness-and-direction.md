@@ -246,7 +246,7 @@ One final practical point: raw norms from different networks are not in a common
 
 Back on the lawn, “dog” at a grass position has become a more interesting observation. The feature might be quiet or loud, locally distinctive or rich in shared context. Its position alone does not answer those questions. Length tells us about scale, direction tells us about the classifier's reading, and changing the image helps us trace the information that produced both.
 
-<!-- Editorial: follows _drafts/your-classifier-is-already-a-multiple-instance-learner.md,
+<!-- Editorial: follows _posts/2026-12-23-your-classifier-has-always-been-a-multiple-instance-learner.md,
 which follows the LaFAM draft on branch `lafam`. Add series links when publication
 URLs are fixed. The follow-up audit informed scope and caveats only; this post
 reports no unpublished audit measurements. -->

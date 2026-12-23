@@ -1,6 +1,7 @@
 ---
 layout: post
 title: "Your Classifier Has Always Been a Multiple-Instance Learner"
+date: 2026-12-23 22:19:00 +0100
 description: "Why standard image classifiers already recognise multiple objects in space, how certain head designs break that signal, and what comes for free once you read before pooling."
 styles:
   - /assets/css/gap-mil.css
