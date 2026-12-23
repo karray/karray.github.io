@@ -9,7 +9,7 @@ image:
   path: /assets/img/posts/gap-mil/preview.jpg
   width: 1200
   height: 630
-  alt: A photo of a cat and a dog at a window passes through a ResNet-50 encoder, and its features branch two ways. Through GAP and the linear head they give a single answer, sliding door. Sent straight to the linear head they give a class for every feature vector in a 7 by 7 grid.
+  alt: A photo of a cat and a dog at a window passes through a ResNet-50 encoder, and its features branch two ways. Through GAP and the linear head they give a single prediction, sliding door. Sent straight to the linear head they give a prediction for every feature vector in a 7 by 7 grid.
 ---
 
 We keep treating standard image classifiers as single-output models, leaving their built-in spatial capabilities untapped. Bypassing global average pooling in a pretrained classifier turns a single image-level prediction into a map of local class scores for free. Anyone working with vision models can use this spatial map right away to audit model failures and examine how networks handle unlabelled background. This post shows why the maths works and how to extract these maps from convolutional networks and vision transformers, revealing their differences under the hood.
