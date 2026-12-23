@@ -1,4 +1,5 @@
-<figure class="fig lrp-fig lrp-neuron" data-lrp-toy="neuron">
+<figure class="fig lrp-fig lrp-neuron"{% if include.id %} id="{{ include.id }}"{% endif %} data-lrp-toy="neuron">
+  {%- include fig-kicker.html id=include.id kicker=include.kicker %}
   <div class="lrp-nt-holder"></div>
   <div class="lrp-nt-bar">
     <p class="lrp-nt-eqline">output = <output class="lrp-nt-eq">2.0</output></p>

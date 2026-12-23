@@ -1,0 +1,58 @@
+{%- unless page.styles contains '/assets/css/gap-mil.css' or gap_mil_live_assets or gap_mil_assets -%}
+<link rel="stylesheet" href="{{ '/assets/css/gap-mil.css' | relative_url }}">
+{%- endunless -%}
+{%- unless gap_mil_live_assets -%}
+<script src="{{ '/assets/js/gap-mil-live.js' | relative_url }}" defer></script>
+{%- assign gap_mil_live_assets = true -%}
+{%- endunless -%}
+{%- assign uid = include.id | default: 'lm' -%}
+{%- assign background = false -%}
+{%- if include.mode == 'background' -%}{%- assign background = true -%}{%- endif -%}
+<figure class="fig gm lm" id="{{ uid }}" data-live-mil="{% if background %}background{% else %}plain{% endif %}">
+  {%- include fig-kicker.html id=uid kicker=include.kicker %}
+  {% include fig/score-row.html tag="div" %}
+  <div class="lm-c">
+    <section class="lm-c-card">
+      <p class="lm-kicker"><span class="lm-num">1</span><b>Training</b></p>
+      {%- if background %}
+      <div class="lm-modes">
+        {% include fig/segmented.html label="Training labels" options="never:Class only;label:As a label;empty:Empty images" selected="empty" part="mode" %}
+        <p class="lm-sub" data-mode-help="never" hidden>A background class, but no image is labelled with it.</p>
+        <p class="lm-sub" data-mode-help="label" hidden>Background appears in every image and is sometimes drawn as the label.</p>
+        <p class="lm-sub" data-mode-help="empty">One image in ten is empty and labelled background.</p>
+      </div>
+      {%- endif %}
+      <div class="lm-bar">
+        <button type="button" class="fig-button lm-play" data-part="play">Train</button>
+        <span class="lm-progress"><span class="lm-progress-fill" data-part="progress"></span></span>
+        <span class="lm-epoch" data-part="epoch"></span>
+        <button type="button" class="fig-link" data-part="reset">Reset</button>
+      </div>
+      <p class="lm-sub">A training batch: 8 of its 16 images</p>
+      <div class="lm-gallery">
+        {%- for _i in (1..8) %}
+        <figure class="lm-shot"><canvas class="lm-thumb" role="img" data-part="thumb"></canvas><span class="lm-tag" data-part="tag"></span></figure>
+        {%- endfor %}
+      </div>
+      <div class="lm-stats">
+        <div class="lm-stat"><strong class="lm-big lm-right" data-part="shapes-right"></strong><span>of shape cells correct</span></div>
+        {%- if background %}
+        <div class="lm-stat lm-stat-bg"><strong class="lm-big" data-part="second-right"></strong><span>of empty cells correct</span></div>
+        {%- else %}
+        <div class="lm-stat"><strong class="lm-big" data-part="second-right"></strong><span>of images correct (max <span data-part="ceiling"></span>)</span></div>
+        {%- endif %}
+      </div>
+      <div class="lm-chartbox" data-part="chart-box"><svg class="lm-chart" role="img" aria-label="Accuracy during training" data-part="chart"></svg></div>
+    </section>
+    <section class="lm-c-card">
+      <p class="lm-kicker"><span class="lm-num">2</span><b>Prediction</b><span class="lm-kicker-extra"><button type="button" class="fig-link" data-part="another">Another test image</button></span></p>
+      <canvas class="lm-test" role="img" aria-label="A test image: each shape cell shows its predicted shape" data-part="test"></canvas>
+      <div class="lm-c-lists">
+        <section class="fig-card"><p class="fig-card-title">Image</p><ol class="fig-scores" data-part="image-list"></ol></section>
+        <section class="fig-card"><p class="fig-card-title" data-part="cell-title">A cell</p><p class="lm-hint" data-part="cell-hint">Hover or tap a cell to see its six highest scores.</p><ol class="fig-scores" data-part="cell-list" hidden></ol></section>
+      </div>
+    </section>
+  </div>
+  <noscript><p class="fg-note">This figure needs JavaScript.</p></noscript>
+  {%- if include.caption %}<figcaption>{{ include.caption }}</figcaption>{% endif %}
+</figure>

@@ -1,52 +1,465 @@
-/* Educational arithmetic only: no model inference, dependencies, or network calls. */
 (() => {
   'use strict';
-  const byId = id => document.getElementById(id);
-  const winner = (dog, bicycle) => dog === bicycle ? 'tie' : dog > bicycle ? 'dog' : 'bicycle';
-  const count = byId('mil-count');
-  if (count) {
-    // Fill from the center out to show a contiguous growing region.
-    const order = Array.from({length:36}, (_, i) => i).sort((a, b) => {
-      const distance = i => (Math.floor(i / 6) - 2.5) ** 2 + (i % 6 - 2.5) ** 2;
-      return distance(a) - distance(b) || a - b;
-    });
-    const update = () => {
-      const n = Number(count.value);
-      const selected = new Set(order.slice(0, n));
-      const grid = byId('mil-grid');
-      const cells = Array.from({length:36}, (_, i) => {
-        const cell = document.createElement('span');
-        cell.textContent = selected.has(i) ? 'D' : 'B';
-        if (!selected.has(i)) cell.className = 'mil-bike-cell';
-        cell.setAttribute('aria-hidden', 'true');
-        return cell;
+
+  const PALETTE = ['#4e79a7', '#f28e2b', '#59a14f', '#b07aa1', '#edc948', '#76b7b2', '#ff9da7', '#9c755f', '#bab0ac'];
+  const OTHER_COLOUR = '#8c8c8c', TARGET_COLOUR = '#e15759';
+  const SEISMIC = [[0, 0, 77], [0, 0, 255], [255, 255, 255], [255, 0, 0], [128, 0, 0]];
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function seismic(x) {
+    const t = (Math.max(-1, Math.min(1, x)) + 1) / 2 * (SEISMIC.length - 1);
+    const i = Math.min(SEISMIC.length - 2, Math.floor(t)), f = t - i;
+    const rgb = SEISMIC[i].map((a, k) => Math.round(a + (SEISMIC[i + 1][k] - a) * f));
+    return `rgb(${rgb.join(',')})`;
+  }
+
+  const files = new Map();
+  function loadReadout(url) {
+    if (!files.has(url)) {
+      files.set(url, fetch(url).then((r) => {
+        if (!r.ok) throw new Error(`${r.status} ${url}`);
+        return r.json();
+      }).then((d) => {
+        for (const s of d.steps) {
+          s.logit ??= s.Z.map((row) => row.reduce((a, b) => a + b, 0) / row.length);
+          s.k = new Map(s.ids.map((c, k) => [c, k]));
+          s.top1 = s.top.map((cell) => cell[0][0]);
+          s.order = [...s.ids].sort((a, b) => s.logit[s.k.get(b)] - s.logit[s.k.get(a)]);
+        }
+        return d;
+      }));
+    }
+    return files.get(url);
+  }
+
+  function classColours(ds) {
+    const wins = new Map();
+    for (const d of ds) for (const s of d.steps) for (const c of s.top1) wins.set(c, (wins.get(c) || 0) + 1);
+    const colours = new Map();
+    if (ds[0].target != null) colours.set(ds[0].target, TARGET_COLOUR);
+    let p = 0;
+    for (const [c] of [...wins].sort((a, b) => b[1] - a[1])) {
+      if (!colours.has(c)) colours.set(c, PALETTE[p++] ?? OTHER_COLOUR);
+    }
+    return colours;
+  }
+
+  function mountReadout(root) {
+    const kind = root.dataset.gm;
+    const app = root.querySelector('[data-part=app]');
+    const stages = [...root.querySelectorAll('[data-part=stage]')];
+    const imageTitles = [...root.querySelectorAll('[data-part=image-title]')];
+    const imageLists = [...root.querySelectorAll('[data-part=image-list]')];
+    const cellsTitles = [...root.querySelectorAll('[data-part=cells-title]')];
+    const cellsLists = [...root.querySelectorAll('[data-part=cells-list]')];
+    const clear = root.querySelector('[data-part=clear]');
+    const strip = root.querySelector('[data-part=strip]');
+    const film = root.querySelector('[data-part=film]');
+    const gel = root.querySelector('[data-part=gel]');
+    const filmNote = root.querySelector('[data-part=film-note]');
+    const opacity = root.querySelector('[data-part=opacity]');
+    const opacityValue = root.querySelector('[data-part=opacity-value]');
+    const model = root.querySelector('[data-part=model]');
+    const tabs = [...root.querySelectorAll('[role=tablist] [role=tab]')];
+    const rowTemplate = root.querySelector('[data-part=score-row]');
+    const cellTemplate = root.querySelector('[data-part=cell]');
+
+    const state = { item: null, data: [], colours: new Map(), key: null, cells: [], minis: [], t: 0, cls: null, hover: -1, picked: new Set() };
+
+    function render() {
+      const { data, t, cls } = state;
+      const T = data[0].steps.length - 1;
+      const look = state.hover >= 0 ? [state.hover] : [...state.picked];
+      let max = 1e-9;
+      if (cls != null) {
+        for (const d of data) for (const s of d.steps) if (s.k.has(cls)) for (const v of s.Z[s.k.get(cls)]) max = Math.max(max, Math.abs(v));
+      }
+      data.forEach((d, j) => {
+        const s = d.steps[t];
+        const scores = cls != null && s.k.has(cls) ? s.Z[s.k.get(cls)] : null;
+        state.cells[j].forEach((cell, i) => {
+          const c = s.top1[i];
+          if (scores) {
+            cell.style.setProperty('--c', seismic(scores[i] / max));
+            cell.firstElementChild.textContent = scores[i].toFixed(1).replace('-', '−');
+            cell.title = scores[i].toFixed(2).replace('-', '−');
+          } else {
+            cell.style.setProperty('--c', state.colours.get(c) ?? OTHER_COLOUR);
+            cell.firstElementChild.textContent = d.names[c];
+            cell.title = `${d.names[c]} ${s.top[i][0][1].toFixed(1)}`;
+          }
+          cell.classList.toggle('is-hover', i === state.hover);
+          cell.classList.toggle('is-picked', state.picked.has(i));
+        });
+
+        if (imageLists[j]) {
+          const classes = s.order.slice(0, kind === 'pair' ? 3 : 9);
+          for (const c of [d.start, state.key]) if (c != null && !classes.includes(c) && s.k.has(c)) classes.push(c);
+          imageTitles[j].textContent = kind === 'attack' ? `Image, step ${t}` : 'Image';
+          fillList(imageLists[j], classes.map((c) => ({ c, v: s.logit[s.k.get(c)], rank: s.rank?.[s.k.get(c)] })), d, s, 2);
+        }
+
+        let title, rows;
+        if (look.length) {
+          const best = new Map();
+          for (const i of look) for (const [c, v] of s.top[i]) best.set(c, Math.max(best.get(c) ?? -Infinity, v));
+          rows = [...best].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c, v]) => ({ c, v }));
+          title = look.length > 1 ? `${look.length} cells` : `Cell at (${look[0] % d.grid + 1}, ${Math.floor(look[0] / d.grid) + 1})`;
+        } else {
+          const wins = new Map();
+          for (const c of s.top1) wins.set(c, (wins.get(c) || 0) + 1);
+          rows = [...wins].sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ c, v: n, n }));
+          title = 'Cells';
+        }
+        if (kind === 'pair' && T > 0) title += `, ${data[0].labels[t]}`;
+        cellsTitles[j].textContent = title;
+        fillList(cellsLists[j], rows, d, s, 1);
       });
-      grid.replaceChildren(...cells);
-      grid.setAttribute('aria-label', `36 positions: ${n} support dog and ${36-n} support bicycle`);
-      byId('mil-count-value').textContent = `${n} of 36`;
-      const dog = n * 6 / 36;
-      const bicycle = (36 - n) * 2 / 36;
-      byId('mil-dog-value').textContent = dog.toFixed(2);
-      byId('mil-bike-value').textContent = bicycle.toFixed(2);
-      byId('mil-dog-bar').style.width = `${dog / 6 * 100}%`;
-      byId('mil-bike-bar').style.width = `${bicycle / 6 * 100}%`;
-      const result = winner(dog, bicycle);
-      byId('mil-area-result').textContent = `${result === 'tie' ? 'The GAP scores tie.' : `GAP predicts ${result}.`} All ${n} dog positions still predict dog locally.`;
-    };
-    count.disabled = false;
-    count.addEventListener('input', update);
-    update();
+
+      if (clear) clear.hidden = state.picked.size === 0;
+      if (T > 0) {
+        state.minis.forEach((mini, k) => mini.classList.toggle('is-on', k === t));
+        film.setAttribute('aria-valuenow', t);
+        film.setAttribute('aria-valuetext', kind === 'attack' ? `Step ${t} of ${T}` : data[0].labels[t]);
+        requestAnimationFrame(moveGel);
+      }
+    }
+
+    function fillList(list, rows, d, s, digits) {
+      const max = Math.max(1e-9, ...rows.map((r) => Math.abs(r.v)));
+      list.replaceChildren(...rows.map((r) => {
+        const li = rowTemplate.content.firstElementChild.cloneNode(true);
+        const row = li.firstElementChild, fill = li.querySelector('[data-part=fill]');
+        li.querySelector('[data-part=name]').textContent = d.names[r.c] ?? r.c;
+        li.querySelector('[data-part=rank]').textContent = r.rank != null ? `${r.rank}.` : '';
+        li.querySelector('[data-part=value]').textContent = r.n != null ? `×${r.n}` : r.v.toFixed(digits).replace('-', '−');
+        fill.style.width = `${Math.abs(r.v) / max * 100}%`;
+        fill.style.background = state.colours.get(r.c) ?? OTHER_COLOUR;
+        fill.classList.toggle('is-neg', r.v < 0);
+        row.classList.toggle('is-on', r.c === state.cls);
+        row.setAttribute('aria-pressed', String(r.c === state.cls));
+        row.disabled = !s.k.has(r.c);
+        row.addEventListener('click', () => pick(r.c));
+        return li;
+      }));
+    }
+
+    function pick(c) {
+      state.cls = state.cls === c ? null : c;
+      if (kind === 'readout') {
+        state.picked.clear();
+        state.hover = -1;
+      }
+      render();
+    }
+
+    function hoverCell(i) {
+      if (kind === 'readout' && state.cls != null) return;
+      if (state.hover === i) return;
+      state.hover = i;
+      render();
+    }
+
+    function toggleCell(i) {
+      state.hover = -1;
+      state.cls = null;
+      if (state.picked.has(i)) state.picked.delete(i);
+      else state.picked.add(i);
+      render();
+    }
+
+    async function show() {
+      app.hidden = false;
+      root.querySelector('[data-part=error]').hidden = true;
+      app.classList.add('is-loading');
+      try {
+        const names = state.item.split('|');
+        const modelKey = model ? model.value : root.dataset.model;
+        const data = await Promise.all(names.map((name) => loadReadout(`${root.dataset.base}${modelKey}/${name}.json`)));
+        const first = data[0], T = first.steps.length - 1;
+        const flipAt = first.steps.findIndex((s) => s.order[0] === first.target);
+        Object.assign(state, {
+          data,
+          colours: classColours(data),
+          key: first.target ?? first.steps[T].order[0],
+          t: kind === 'attack' && flipAt >= 0 ? flipAt : T,
+          cls: null,
+          hover: -1,
+        });
+        state.picked.clear();
+
+        state.cells = data.map((d, j) => {
+          stages[j].querySelector('[data-part=image]').src = d.image;
+          stages[j].classList.toggle('is-fine', d.grid > 10);
+          const grid = stages[j].querySelector('[data-part=grid]');
+          grid.style.setProperty('--gm-n', d.grid);
+          const cells = Array.from({ length: d.grid * d.grid }, (_, i) => {
+            const cell = cellTemplate.content.firstElementChild.cloneNode(true);
+            cell.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hoverCell(i); });
+            if (kind === 'readout') {
+              cell.setAttribute('aria-label', `cell (${i % d.grid + 1}, ${Math.floor(i / d.grid) + 1})`);
+              cell.addEventListener('click', () => toggleCell(i));
+            } else {
+              cell.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') hoverCell(i); });
+            }
+            return cell;
+          });
+          grid.replaceChildren(...cells);
+          return cells;
+        });
+
+        state.minis = [];
+        if (strip) {
+          strip.hidden = T === 0;
+          app.classList.toggle('has-film', T > 0);
+        }
+        if (T > 0) {
+          state.minis = first.steps.map((_, t) => {
+            const grids = data.map((d) => {
+              const grid = document.createElement('span');
+              grid.className = 'gm-mini-grid';
+              grid.style.setProperty('--gm-n', d.grid);
+              for (const c of d.steps[t].top1) {
+                const dot = document.createElement('i');
+                if (c === d.target) dot.style.background = TARGET_COLOUR;
+                else if (c === d.start) dot.style.background = state.colours.get(c);
+                grid.append(dot);
+              }
+              return grid;
+            });
+            const label = document.createElement('small');
+            if (kind === 'attack') label.textContent = t === 0 || t === T || t === flipAt ? t : '';
+            else label.textContent = first.labels[t].replace(/stage (\d+), block (\d+)/, '$1.$2').replace(/^block /, '');
+            const mini = document.createElement('span');
+            mini.className = 'gm-mini';
+            mini.append(...(grids.length === 2 ? [grids[0], label, grids[1]] : [grids[0], label]));
+            return mini;
+          });
+          film.replaceChildren(gel, ...state.minis);
+          film.setAttribute('aria-valuemax', T);
+          filmNote.textContent = `Red cells predict ${first.names[first.target]}.`;
+          placed = false;
+        }
+        render();
+      } catch (err) {
+        app.hidden = true;
+        root.querySelector('[data-part=error]').hidden = false;
+        console.error(err);
+      } finally {
+        app.classList.remove('is-loading');
+      }
+    }
+
+    const edge = { L: { x: 0, v: 0 }, R: { x: 0, v: 0 } };
+    let frame = 0, placed = false, dragging = false, pointer = null;
+
+    function gelTargets() {
+      const minis = state.minis, w = minis[0].offsetWidth;
+      const l = minis[state.t].offsetLeft, r = l + w;
+      if (pointer == null) return [l, r, null];
+      const p = Math.max(minis[0].offsetLeft + w / 2, Math.min(minis.at(-1).offsetLeft + w / 2, pointer));
+      if (p >= (l + r) / 2) return [Math.max(l, p + w / 2 - 2 * w), p + w / 2, 'R'];
+      return [p - w / 2, Math.min(r, p - w / 2 + 2 * w), 'L'];
+    }
+
+    function drawGel() {
+      const w = state.minis[0].offsetWidth, length = edge.R.x - edge.L.x;
+      const stretch = Math.max(0, Math.min(1, (length - w) / w));
+      gel.style.transform = `translateX(${edge.L.x}px) scaleY(${1 - 0.12 * stretch})`;
+      gel.style.width = `${length}px`;
+    }
+
+    function stepGel() {
+      const [targetL, targetR, held] = gelTargets();
+      const moving = (edge.R.x + edge.L.x) / 2 < (targetL + targetR) / 2 ? 'R' : 'L';
+      const minX = state.minis[0].offsetLeft, maxX = state.minis.at(-1).offsetLeft + state.minis[0].offsetWidth;
+      let busy = false;
+      for (const [side, target] of [['L', targetL], ['R', targetR]]) {
+        const e = edge[side];
+        if (side === held) {
+          e.x = target;
+          e.v = 0;
+          continue;
+        }
+        e.v = (e.v + (target - e.x) * (side === moving ? 0.3 : 0.17)) * 0.62;
+        e.x = Math.max(minX, Math.min(maxX, e.x + e.v));
+        if (Math.abs(target - e.x) > 0.3 || Math.abs(e.v) > 0.3) busy = true;
+        else {
+          e.x = target;
+          e.v = 0;
+        }
+      }
+      drawGel();
+      frame = busy || dragging ? requestAnimationFrame(stepGel) : 0;
+    }
+
+    function moveGel() {
+      if (!state.minis.length) return;
+      if (!placed || calm.matches) {
+        [edge.L.x, edge.R.x] = gelTargets();
+        edge.L.v = edge.R.v = 0;
+        placed = true;
+        drawGel();
+      } else if (!frame) {
+        frame = requestAnimationFrame(stepGel);
+      }
+    }
+
+    function followPointer(e) {
+      pointer = e.clientX - film.getBoundingClientRect().left;
+      let nearest = 0;
+      state.minis.forEach((mini, t) => {
+        const near = state.minis[nearest];
+        if (Math.abs(mini.offsetLeft + mini.offsetWidth / 2 - pointer) < Math.abs(near.offsetLeft + near.offsetWidth / 2 - pointer)) nearest = t;
+      });
+      if (nearest !== state.t) {
+        state.t = nearest;
+        render();
+      }
+      moveGel();
+    }
+
+    if (film) {
+      film.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        film.setPointerCapture(e.pointerId);
+        followPointer(e);
+      });
+      film.addEventListener('pointermove', (e) => { if (dragging) followPointer(e); });
+      for (const type of ['pointerup', 'pointercancel']) {
+        film.addEventListener(type, () => {
+          if (!dragging) return;
+          dragging = false;
+          pointer = null;
+          moveGel();
+        });
+      }
+      film.addEventListener('keydown', (e) => {
+        const T = state.minis.length - 1;
+        const next = { ArrowLeft: state.t - 1, ArrowDown: state.t - 1, ArrowRight: state.t + 1, ArrowUp: state.t + 1, Home: 0, End: T }[e.key];
+        if (next == null) return;
+        e.preventDefault();
+        const t = Math.max(0, Math.min(T, next));
+        if (t === state.t) return;
+        state.t = t;
+        render();
+      });
+      new ResizeObserver(() => {
+        placed = false;
+        moveGel();
+      }).observe(film);
+    }
+
+    stages.forEach((stage) => stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hoverCell(-1); }));
+    if (clear) clear.addEventListener('click', () => {
+      state.picked.clear();
+      render();
+    });
+    opacity.addEventListener('input', () => {
+      opacityValue.value = `${opacity.value}%`;
+      root.style.setProperty('--gm-alpha', opacity.value / 100);
+    });
+    if (model) model.addEventListener('change', show);
+    if (tabs.length) {
+      new MutationObserver(() => {
+        const tab = tabs.find((t) => t.getAttribute('aria-selected') === 'true');
+        if (!tab || tab.dataset.item === state.item) return;
+        state.item = tab.dataset.item;
+        show();
+      }).observe(root.querySelector('[role=tablist]'), { attributes: true, subtree: true, attributeFilter: ['aria-selected'] });
+    }
+    state.item = root.dataset.item;
+    show();
   }
-  const spike = byId('mil-spike');
-  if (spike) {
-    const update = () => {
-      const s = Number(spike.value);
-      byId('mil-spike-value').textContent = String(s);
-      byId('mil-mean-result').textContent = `Dog: ${(16 / 9).toFixed(2)} · Bicycle: ${(s / 9).toFixed(2)} → ${winner(16, s)}`;
-      byId('mil-max-result').textContent = `Dog: 2.00 · Bicycle: ${s.toFixed(2)} → ${winner(2, s)}`;
-    };
-    spike.disabled = false;
-    spike.addEventListener('input', update);
-    update();
+
+  function mountPipeline(root) {
+    const pipe = root.querySelector('[data-part=pipe]');
+    const toggle = root.querySelector('[data-part=bypass]');
+    const flips = [...pipe.querySelectorAll('[data-flip]')];
+    const file = `${root.dataset.base}${root.dataset.model}/${root.dataset.item}`;
+
+    Promise.all([
+      loadReadout(`${file}.json`),
+      fetch(`${file}_channels.json`).then((r) => {
+        if (!r.ok) throw new Error(`${r.status} ${file}_channels.json`);
+        return r.json();
+      }),
+    ]).then(([d, channels]) => {
+      const s = d.steps[0];
+      const front = s.order[0];
+      const colours = classColours([d]);
+      const old = colours.get(front);
+      for (const [c, colour] of colours) if (colour === PALETTE[0]) colours.set(c, old);
+      colours.set(front, PALETTE[0]);
+
+      const pooled = root.querySelectorAll('[data-part=pooled]');
+      root.querySelectorAll('[data-part=slice]').forEach((slice, j) => {
+        const map = channels.maps[j], max = Math.max(1e-9, ...map);
+        [...slice.children].forEach((cell, i) => cell.style.setProperty('--v', map[i] / max));
+        pooled[j].style.setProperty('--v', map.reduce((a, b) => a + b, 0) / map.length / max);
+      });
+
+      root.querySelectorAll('[data-part=layer]').forEach((layer, l) => {
+        const cells = [...layer.querySelector('[data-part=layer-cells]').children];
+        const tile = layer.querySelector('[data-part=layer-tile]');
+        if (l === 0) {
+          cells.forEach((cell, i) => {
+            const distance = Math.hypot(i % 7 - 3, Math.floor(i / 7) - 3);
+            cell.style.setProperty('--c', colours.get(s.top1[i]) ?? OTHER_COLOUR);
+            cell.style.setProperty('--din', `${i === 24 ? 0 : 330 + distance * 55}ms`);
+            cell.style.setProperty('--dout', `${i === 24 ? 330 : (4.3 - distance) * 55}ms`);
+          });
+          tile.style.setProperty('--c', PALETTE[0]);
+        } else {
+          const c = s.order[l - 1], z = s.Z[s.k.get(c)], max = Math.max(1e-9, ...z);
+          cells.forEach((cell, i) => cell.style.setProperty('--v', z[i] / max));
+          tile.style.setProperty('--v', s.logit[s.k.get(c)] / max);
+        }
+      });
+      root.querySelectorAll('[data-part=name]').forEach((name, i) => { name.textContent = d.names[s.top1[i]]; });
+      root.querySelector('[data-part=answer]').textContent = d.names[front];
+      root.querySelector('[data-part=answer-value]').textContent = s.logit[s.k.get(front)].toFixed(2).replace('-', '−');
+    }).catch((err) => {
+      root.querySelector('[data-part=error]').hidden = false;
+      console.error(err);
+    });
+
+    let bypass = false, animations = [];
+    toggle.addEventListener('click', () => {
+      animations.forEach((a) => a.finish());
+      const before = flips.map((el) => el.getBoundingClientRect());
+      bypass = !bypass;
+      flips.forEach((el, k) => { if (el.hasAttribute('data-skip')) el.style.width = bypass ? `${before[k].width}px` : ''; });
+      toggle.setAttribute('aria-checked', String(bypass));
+      pipe.classList.toggle('is-bypass', bypass);
+      if (calm.matches) return;
+      animations = [];
+      flips.forEach((el, k) => {
+        const f = before[k], l = el.getBoundingClientRect();
+        if (!l.width || !l.height) return;
+        const dx = f.left + f.width / 2 - l.left - l.width / 2, dy = f.top + f.height / 2 - l.top - l.height / 2;
+        const how = el.dataset.flip;
+        const scale = how === 'stretch' ? `${f.width / l.width}, 1` : how === 'move' ? '1' : `${f.height / l.height}`;
+        const from = { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, to = { transform: 'none' };
+        if (el.hasAttribute('data-skip')) {
+          const small = how === 'stretch' ? '.3, 1' : '.3';
+          if (bypass) {
+            from.opacity = 1;
+            to.transform = `scale(${small})`;
+            to.opacity = 0;
+          } else {
+            from.transform = `translate(${dx}px, ${dy}px) scale(${small})`;
+            from.opacity = 0;
+            to.opacity = 1;
+          }
+        }
+        animations.push(el.animate([from, to], { duration: 600, easing: 'cubic-bezier(.4, 0, .2, 1)' }));
+      });
+    });
   }
+
+  document.querySelectorAll('figure[data-gm]').forEach((root) => {
+    if (root.dataset.gm === 'pipeline') mountPipeline(root);
+    else mountReadout(root);
+  });
 })();

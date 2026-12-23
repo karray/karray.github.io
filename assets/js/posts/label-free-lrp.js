@@ -184,22 +184,9 @@
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const stackExplorer = (root, app) => {
-    const modelSelect = app.querySelector('.lrp-select select');
-    const opacity = app.querySelector('.lrp-range input');
-    const opacityOut = app.querySelector('.lrp-range output');
-    const row = app.querySelector('.lrp-row');
-    const ribbons = row.querySelector('.lrp-ribbons');
-    const startCol = row.querySelector('.lrp-col--start');
-    const startBox = startCol.querySelector('.lrp-start');
-    const [startBase, startHeat, startMarks] = ['base', 'heat', 'marks'].map((k) => startBox.querySelector(`[data-canvas="${k}"]`));
-    const tools = startCol.querySelector('.lrp-tools');
-    const invertBtn = tools.querySelector('[data-action="invert"]');
-    const resetBtn = tools.querySelector('[data-action="reset"]');
-    const readout = app.querySelector('.lrp-result');
-    const status = app.querySelector('.lrp-status');
-
+    const models = JSON.parse(app.dataset.models);
     const thumbs = [...root.querySelectorAll('.fg-thumb')];
-    const state = { model: modelSelect.value, item: thumbs[0]?.dataset.item, data: null, hover: -1, picked: null, amounts: null };
+    const state = { model: models.some((m) => m.id === app.dataset.model) ? app.dataset.model : models[0].id, item: thumbs[0]?.dataset.item, data: null, hover: -1, picked: null, amounts: null };
 
     const cache = new Map();
     const once = (key, fn) => { if (!cache.has(key)) cache.set(key, fn()); return cache.get(key); };
@@ -242,10 +229,15 @@
       const c = Math.floor((e.clientX - r.left) / r.width * gc), q = Math.floor((e.clientY - r.top) / r.height * gr);
       return c >= 0 && c < gc && q >= 0 && q < gr ? q * gc + c : -1;
     };
+    const icon = (label, onclick, ...paths) => h('button', { type: 'button', class: 'lrp-icon', title: label, 'aria-label': label, onclick },
+      svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, paths.map(([d, fill]) => svg('path', { d, class: fill && 'lrp-icon-fill' }))));
     const canvas = (heat) => h('canvas', { class: heat ? 'lrp-canvas lrp-heat' : 'lrp-canvas', width: 448, height: 448 });
 
-    modelSelect.addEventListener('change', () => { state.model = modelSelect.value; render(); });
-    opacity.addEventListener('input', () => setOpacity(Number(opacity.value)));
+    const modelSelect = h('select', { 'aria-label': 'Model', disabled: models.length < 2, onchange: () => { state.model = modelSelect.value; render(); } },
+      models.map((m) => h('option', { value: m.id, text: m.label, selected: m.id === state.model })));
+    const opacity = h('input', { type: 'range', min: 0, max: 100, step: 5, value: OPACITY, 'aria-label': 'Map opacity', oninput: () => setOpacity(Number(opacity.value)) });
+    const opacityOut = h('output');
+    const startBase = canvas(), startHeat = canvas(true), startMarks = canvas();
     let touch = null, suppressClick = false, suppressTimer = 0;
     const endTouch = (e, cancel = false) => {
       if (!touch || e.pointerId !== touch.id) return;
@@ -259,42 +251,59 @@
       }
       touch = null;
     };
-    startBox.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'mouse' || !e.isPrimary) return;
-      suppressClick = false;
-      clearTimeout(suppressTimer);
-      touch = { id: e.pointerId, x: e.clientX, y: e.clientY, swiped: false };
-      if (startBox.setPointerCapture) { try { startBox.setPointerCapture(e.pointerId); } catch (_) {} }
-    });
-    startBox.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse') { hover(cellAt(e)); return; }
-      if (!touch || e.pointerId !== touch.id) return;
-      if (touch.swiped || Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 6) {
-        touch.swiped = true;
-        hover(cellAt(e));
-      }
-    });
-    startBox.addEventListener('pointerup', (e) => endTouch(e, false));
-    startBox.addEventListener('pointercancel', (e) => endTouch(e, true));
-    startBox.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hover(-1); });
-    startBox.addEventListener('click', (e) => {
-      if (suppressClick) { suppressClick = false; clearTimeout(suppressTimer); return; }
-      const c = cellAt(e);
-      if (c >= 0) {
-        state.picked[c] = !state.picked[c];
-        if (e.pointerType !== 'mouse') state.hover = -1;
-        render();
-      }
-    });
-    invertBtn.addEventListener('click', invert);
-    resetBtn.addEventListener('click', reset);
-    row.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      if (startCol.contains(e.target) || layers.at(-1)?.col.contains(e.target)) return zoomTo(-1);
-      const j = mids().findIndex((l) => { const r = l.col.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right; });
-      if (j >= 0) zoomTo(j);                        // in a gap keep the current one, so the row does not flicker
-    });
-    row.addEventListener('pointerleave', () => zoomTo(-1));
+    const startBox = h('div', {
+      class: 'lrp-start', role: 'img', 'aria-label': 'The start. Hover a cell to preview it, click cells to select them.',
+      onpointerdown: (e) => {
+        if (e.pointerType === 'mouse' || !e.isPrimary) return;
+        suppressClick = false;
+        clearTimeout(suppressTimer);
+        touch = { id: e.pointerId, x: e.clientX, y: e.clientY, swiped: false };
+        if (startBox.setPointerCapture) { try { startBox.setPointerCapture(e.pointerId); } catch (_) {} }
+      },
+      onpointermove: (e) => {
+        if (e.pointerType === 'mouse') { hover(cellAt(e)); return; }
+        if (!touch || e.pointerId !== touch.id) return;
+        if (touch.swiped || Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 6) {
+          touch.swiped = true;
+          hover(cellAt(e));
+        }
+      },
+      onpointerup: (e) => endTouch(e, false),
+      onpointercancel: (e) => endTouch(e, true),
+      onpointerleave: (e) => { if (e.pointerType === 'mouse') hover(-1); },
+      onclick: (e) => {
+        if (suppressClick) { suppressClick = false; clearTimeout(suppressTimer); return; }
+        const c = cellAt(e);
+        if (c >= 0) {
+          state.picked[c] = !state.picked[c];
+          if (e.pointerType !== 'mouse') state.hover = -1;
+          render();
+        }
+      },
+    }, startBase, startHeat, startMarks);
+    const tools = h('div', { class: 'lrp-tools', role: 'toolbar', 'aria-label': 'Start cells' },
+      icon('Invert the selection', invert, ['M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z'], ['M12 4a8 8 0 0 1 0 16z', true]),
+      icon('Reset: all cells and default opacity', reset, ['M4 12a8 8 0 1 0 2.4-5.7'], ['M4 4v4.5h4.5']));
+    const startCol = h('div', { class: 'lrp-col lrp-col--start' },
+      h('p', { class: 'lrp-layer-top', text: 'where it starts' }), startBox, h('p', { class: 'lrp-layer-name' }, 'the features'), tools);
+    const ribbons = svg('svg', { class: 'lrp-ribbons', 'aria-hidden': 'true' });
+    const row = h('div', {
+      class: 'lrp-row',
+      onpointermove: (e) => {
+        if (e.pointerType !== 'mouse') return;
+        if (startCol.contains(e.target) || layers.at(-1)?.col.contains(e.target)) return zoomTo(-1);
+        const j = mids().findIndex((l) => { const r = l.col.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right; });
+        if (j >= 0) zoomTo(j);                        // in a gap keep the current one, so the row does not flicker
+      },
+      onpointerleave: () => zoomTo(-1),
+    }, ribbons, startCol);
+    const readout = h('p', { class: 'lrp-result', 'aria-live': 'polite' });
+    const status = h('p', { class: 'lrp-small lrp-status' });
+    app.append(
+      h('div', { class: 'lrp-stack-controls' },
+        h('label', { class: 'lrp-select' }, 'Model', modelSelect),
+        h('label', { class: 'lrp-range' }, 'Map opacity', opacity, opacityOut)),
+      row, readout, status);
 
     const sumLevel = (lv, sel) => {
       const n = lv.size[0] * lv.size[1], out = new Float32Array(n);

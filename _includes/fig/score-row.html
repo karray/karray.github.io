@@ -1,0 +1,2 @@
+{%- assign _sr_tag = include.tag | default: 'button' -%}
+<template data-part="score-row"><li><{{ _sr_tag }}{% if _sr_tag == 'button' %} type="button"{% endif %} class="fig-score"><span class="fig-score-name"><span class="fig-score-rank" data-part="rank"></span><span data-part="name"></span></span><span class="fig-score-value" data-part="value"></span><span class="fig-score-bar"><span class="fig-score-fill" data-part="fill"></span></span></{{ _sr_tag }}></li></template>

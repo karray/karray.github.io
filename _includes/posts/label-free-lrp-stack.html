@@ -1,15 +1,29 @@
+{%- comment -%}
+The relevance-flow figure of the LRP post, reusable in any post. It loads its own stylesheet and script (once per page),
+so the host post needs nothing in its front matter. Parameters: id (default lrp-flow), caption, kicker, models (a JSON list like the default below; one model disables the menu), model (the id selected first; default the first in the list).
+{%- endcomment -%}
 {%- assign items = site.data.galleries.lrp_rules.items -%}
+{%- assign uid = include.id | default: 'lrp-flow' -%}
+{%- capture default_models -%}[{"id": "convnext", "label": "ConvNeXt Base (supervised)"}, {"id": "resnet50", "label": "ResNet-50 (supervised)"}, {"id": "swin", "label": "Swin Base (supervised)"}, {"id": "dino_vit", "label": "DINOv1 ViT-B/16 (self-supervised)"}, {"id": "dinov2", "label": "DINOv2 ViT-B/14 (self-supervised)"}, {"id": "dinov3_vit", "label": "DINOv3 ViT-B/16 (self-supervised)"}, {"id": "mae", "label": "MAE ViT-B/16 (self-supervised)"}]{%- endcapture -%}
+{%- unless lrp_stack_assets -%}
+{%- unless page.styles contains '/assets/css/posts/label-free-lrp.css' -%}
+<link rel="stylesheet" href="{{ '/assets/css/posts/label-free-lrp.css' | relative_url }}">
+{%- endunless -%}
+<script src="{{ '/assets/js/posts/label-free-lrp.js' | relative_url }}" defer></script>
+{%- assign lrp_stack_assets = true -%}
+{%- endunless -%}
 {%- unless figure_gallery_assets -%}
 <link rel="stylesheet" href="{{ '/assets/css/figure-gallery.css' | relative_url }}">
 <script src="{{ '/assets/js/tile-reveal.js' | relative_url }}" defer></script>
 <script src="{{ '/assets/js/figure-gallery.js' | relative_url }}" defer></script>
 {%- assign figure_gallery_assets = true -%}
 {%- endunless -%}
-<figure class="fig fg lrp-stackfig wide" id="lrp-flow" data-fg>
+<figure class="fig fg lrp-stackfig wide" id="{{ uid }}" data-fg>
+  {%- include fig-kicker.html id=include.id kicker=include.kicker %}
   <div class="fg-dock" role="tablist" aria-label="Choose an image">
     {%- for item in items -%}
     {%- assign selected = forloop.first -%}
-    <button type="button" class="fg-thumb" id="lrp-flow-tab-{{ forloop.index }}" role="tab"
+    <button type="button" class="fg-thumb" id="{{ uid }}-tab-{{ forloop.index }}" role="tab"
       aria-selected="{{ selected }}" tabindex="{% if selected %}0{% else %}-1{% endif %}"
       {% if selected %}data-selected="true" {% endif %}data-item="{{ item.id }}" data-label="{{ item.label | escape }}"
       data-src="{{ item.src | relative_url }}">
@@ -19,46 +33,9 @@
     {%- endfor -%}
   </div>
   <p class="fg-now" aria-live="polite"><strong class="fg-title">{{ items[0].label }}</strong><span class="fg-count">1 / {{ items | size }}</span></p>
-  <div data-lrp-stack data-base="{{ '/assets/data/label-free-lrp/flow/' | relative_url }}">
-    <div class="lrp-stack-controls">
-      <label class="lrp-select">Model
-        <select aria-label="Model">
-          <option value="convnext">ConvNeXt Base (supervised)</option>
-          <option value="resnet50">ResNet-50 (supervised)</option>
-          <option value="swin">Swin Base (supervised)</option>
-          <option value="dino_vit">DINOv1 ViT-B/16 (self-supervised)</option>
-          <option value="dinov2">DINOv2 ViT-B/14 (self-supervised)</option>
-          <option value="dinov3_vit">DINOv3 ViT-B/16 (self-supervised)</option>
-          <option value="mae">MAE ViT-B/16 (self-supervised)</option>
-        </select>
-      </label>
-      <label class="lrp-range">Map opacity
-        <input type="range" min="0" max="100" step="5" value="80" aria-label="Map opacity">
-        <output>80%</output>
-      </label>
-    </div>
-    <div class="lrp-row">
-      <svg class="lrp-ribbons" aria-hidden="true"></svg>
-      <div class="lrp-col lrp-col--start">
-        <p class="lrp-layer-top">where it starts</p>
-        <div class="lrp-start" role="img" aria-label="The start. Hover a cell to preview it, click cells to select them.">
-          <canvas class="lrp-canvas" data-canvas="base" width="448" height="448"></canvas>
-          <canvas class="lrp-canvas lrp-heat" data-canvas="heat" width="448" height="448"></canvas>
-          <canvas class="lrp-canvas" data-canvas="marks" width="448" height="448"></canvas>
-        </div>
-        <p class="lrp-layer-name">the features</p>
-        <div class="lrp-tools" role="toolbar" aria-label="Start cells">
-          <button type="button" class="lrp-icon" data-action="invert" title="Invert the selection" aria-label="Invert the selection">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z"/><path d="M12 4a8 8 0 0 1 0 16z" class="lrp-icon-fill"/></svg>
-          </button>
-          <button type="button" class="lrp-icon" data-action="reset" title="Reset: all cells and default opacity" aria-label="Reset: all cells and default opacity">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>
-          </button>
-        </div>
-      </div>
-    </div>
-    <p class="lrp-result" aria-live="polite">This figure needs JavaScript.</p>
-    <p class="lrp-small lrp-status"></p>
+  <div data-lrp-stack data-base="{{ '/assets/data/label-free-lrp/flow/' | relative_url }}"
+    data-models='{{ include.models | default: default_models }}'{% if include.model %} data-model="{{ include.model }}"{% endif %}>
+    <p class="fg-note">This figure needs JavaScript.</p>
   </div>
-  <figcaption>Hover a cell to preview its relevance, and click cells to follow only them. Each layer shows the positive part of the relevance, and the bands between layers show how much passes from one depth to the next.</figcaption>
+  <figcaption>{% if include.caption %}{{ include.caption }}{% else %}Hover a cell to preview its relevance, and click cells to follow only them. Each layer shows the positive part of the relevance, and the bands between layers show how much passes from one depth to the next.{% endif %}</figcaption>
 </figure>
