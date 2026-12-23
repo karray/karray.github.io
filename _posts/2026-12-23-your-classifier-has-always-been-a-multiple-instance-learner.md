@@ -6,6 +6,8 @@ description: "Why standard image classifiers already recognise multiple objects 
 styles:
   - /assets/css/gap-mil.css
 tags: XAI, Image Classification, Multiple-Instance Learning, CAM, CNN, ViT
+notebook: https://github.com/karray/deep-unboxing/blob/main/03_dense_readouts.ipynb
+demo: /demos/lafam/?mode=imagenet_classes
 image:
   path: /assets/img/posts/gap-mil/preview.jpg
   width: 1200
@@ -58,8 +60,6 @@ Some models apply a layer normalisation between pooling and the linear layer, as
 This post compares five pretrained ImageNet classifiers that span convolutional and transformer designs, namely ResNet-50, ConvNeXt-B, Swin-B, MaxViT-B, and ViT-M/16 GAP.
 
 {% include posts/gap-mil-readout.html wide=true id="fig-readout" variant="readout" items="pets_indoors:Pets indoors;six_objects:Six objects;two_dogs:Two dogs;dog_and_cat:Dog and cat;bus_and_taxi:Bus and taxi;tench:Tench;bearskin:Bearskin;dumbbell:Dumbbell;elephant:Elephant;goldfinch:Goldfinch;snail:Snail" caption="Dense readout. Each cell shows the class with the highest score from the linear head for its feature vector. Pick a class in either list to see its score at every cell. Their average is the image score. Hover or tap cells to read their top five." %}
-
-You can try it yourself in a [live demo]({{ '/demos/lafam/?mode=imagenet_classes' | relative_url }}), or reproduce the figures and experiments in the [companion notebook](https://github.com/karray/deep-unboxing/blob/main/03_dense_readouts.ipynb).
 
 This equivalence reveals how standard classifiers learn from complex scenes. During training, the network implicitly scores every feature vector across the spatial grid, yet the dataset provides only a single image-level label for the whole input. In machine learning, training on an unlabelled collection of items with a single class label is known as multiple-instance learning (MIL). Each image acts as a bag, and the feature vectors in its grid serve as individual instances that remain unlabelled throughout training.
 

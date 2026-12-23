@@ -51,6 +51,9 @@ table th, table tr:nth-child(even) { background: var(--surface); }
 .post-card:hover h3 { color: var(--accent); }
 @media (max-width: 600px) { .post-card { aspect-ratio: 2; --f: 28px; } .post-card .post-head { padding: var(--f) 14px 8px; } .post-list .post-card h3 { font-size: 1.1em; } }
 .rss-subscribe { color: var(--muted); margin-top: 40px; }
+.post-content .post-code { color: var(--muted); font-size: .9em; }
+.post-content hr { width: min(100%, 28rem); aspect-ratio: 448 / 10; margin: 2.7em auto; border: 0; background: var(--accent);
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 10'%3E%3Cpath d='M0 5Q224 1.6 448 5Q224 8.4 0 5Z'/%3E%3C/svg%3E") center / contain no-repeat; -webkit-mask: var(--shape); mask: var(--shape); }
 .post-content h2 { font-size: 1.83em; line-height: 1.15; }
 .post-content h3 { font-size: 1.37em; }
 

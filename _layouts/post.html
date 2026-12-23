@@ -14,7 +14,9 @@
     <div class="wrapper">
       <article class="post h-entry">
         <div class="post-content e-content" itemprop="articleBody">
-          {% include anchor-headings.html html=content %}
+          {%- capture post_break %}{% include post-code.html %}<hr>{% endcapture %}
+          {%- assign post_body = content | replace_first: site.excerpt_separator, post_break %}
+          {% include anchor-headings.html html=post_body %}
         </div>
         <a class="u-url" href="{{ page.url | relative_url }}" hidden></a>
       </article>

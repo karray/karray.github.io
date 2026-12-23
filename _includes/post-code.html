@@ -1,0 +1,11 @@
+{%- if page.notebook or page.demo -%}
+<p class="post-code">
+  {%- if page.demo and page.notebook -%}
+  Try it in the <a href="{{ page.demo | relative_url }}">live demo</a>, or run the code in the <a href="{{ page.notebook }}">companion notebook</a>.
+  {%- elsif page.demo -%}
+  Try it in the <a href="{{ page.demo | relative_url }}">live demo</a>.
+  {%- else -%}
+  The code for this post is in the <a href="{{ page.notebook }}">companion notebook</a>.
+  {%- endif -%}
+</p>
+{%- endif -%}

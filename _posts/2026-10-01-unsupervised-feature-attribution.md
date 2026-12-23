@@ -8,6 +8,7 @@ header_dark: true
 title: What Does a Vision Model See Without Labels?
 date: 2026-10-01 11:40:00 +0200
 tags: XAI, CNN, ViT, Foundation Models, Self-Supervised Learning
+notebook: https://github.com/karray/deep-unboxing/blob/main/01_label_free_maps.ipynb
 description: How activation maps and relevance propagation can shed light on deep models without any labels.
 image:
   path: /assets/img/posts/lafam/preview.jpg
@@ -23,7 +24,7 @@ Foundation models trained without explicit labels learn rich representations, ye
 
 This journey started with my attempt to use generative adversarial networks (GANs) as feature extractors for medical images. GANs can synthesize high-quality images from random noise and provide control over the generation via latent variables, but they are not inherently invertible. I tried to address this limitation, but the approach did not work well (see my earlier [post](/2023/01/06/turning-stylegan-into-a-latent-feature-extractor.html) for details). Debugging that encoder-based GAN quickly became an exercise in frustration. More importantly, it exposed how few tools exist for debugging models trained without explicit annotations. The limitation is particularly relevant in self-supervised learning (SSL), where useful representations are learned directly from unlabeled data. This gap motivated me to investigate ways of deriving attribution maps for models trained without explicit labels. As part of this investigation, I found that simply averaging the feature activations produces surprisingly coherent spatial maps [<a href="#karjauv2024lafam" data-ref="karjauv2024lafam">Karjauv et al.</a>].
 
-All figures and numbers in this post can be reproduced with the [companion notebook](https://github.com/karray/deep-unboxing/blob/main/01_label_free_maps.ipynb), which also contains the code for the maps and for LRP, as well as small step-by-step implementations of RISE, RELAX, CAM and Grad-CAM. For a closer look at LRP and the pitfalls of missing layer rules, see [What LRP Is and Why It Fails Quietly on Modern Vision Models](/2026/10/01/unsupervised-feature-attribution.html).
+The notebook reproduces all figures and numbers in this post, and it also contains small step-by-step implementations of RISE, RELAX, CAM and Grad-CAM. For a closer look at LRP and the pitfalls of missing layer rules, see [What LRP Is and Why It Fails Quietly on Modern Vision Models]({% post_url 2026-10-31-why-lrp-fails-quietly %}).
 
 ## Self-Supervised Learning Meets XAI
 
